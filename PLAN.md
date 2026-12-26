@@ -362,7 +362,7 @@ Step 1 comes first because the look and feel carry the most risk. It needs no bu
 - The highest and lowest value of every test point match a dense look at its signal
 - `pnpm test:browser` builds the page and works it by mouse in Chromium and by touch in WebKit. WebKit drags use the mouse, and one Chromium test drags with a real touch
 
-Check finger dragging, speed and the screen reader text on a real iPad. WebKit on Windows is close to Safari but not the same, and it paints much slower.
+Finger dragging, speed and VoiceOver passed a check by hand on a real iPad on 2026-12-26. Repeat it after changes to dragging or drawing. WebKit on Windows is close to Safari but not the same, and it paints much slower.
 
 ## Tools
 
@@ -374,7 +374,7 @@ Check finger dragging, speed and the screen reader text on a real iPad. WebKit o
 | Git for Windows | Suggested | Commits from the command line | Free, GPL 2 |
 | ngspice | Optional | Independent check of the circuit models in step 2 | Free, mostly BSD |
 
-The publishing workflow runs only when started by hand from the Actions tab. Change its trigger to every push once the site is public.
+The site is live at https://rjhsun.github.io/scope-sim/. The publishing workflow runs only when started by hand from the Actions tab.
 
 Fallbacks without the last two:
 
@@ -386,5 +386,5 @@ No interface framework, chart library or knob library is worth adding. The panel
 ## Assumptions to confirm
 
 - Mains hum is 60 Hz.
-- The site publishes at `/scope-sim/` with an entry on the Resources page, like LTISysCalc.
+- The Resources page gets an entry for the site, like LTISysCalc.
 - Challenge progress is not saved between visits.
