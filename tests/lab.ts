@@ -1,0 +1,53 @@
+import { through } from '../src/circuit/signal';
+import type { Signal } from '../src/circuit/signal';
+import type { Trace } from '../src/scope/record';
+import { Scope } from '../src/scope/scope';
+import type { Frame } from '../src/scope/scope';
+import { defaults } from '../src/scope/settings';
+import type { Settings } from '../src/scope/settings';
+import { instant, later } from '../src/signals/time';
+import { steady } from '../src/signals/wave';
+import type { Wave } from '../src/signals/wave';
+
+export const plain = (wave: Wave): Signal => through(wave, { direct: 1, modes: [] });
+const nothing = plain(steady(0));
+
+/** A scope with one signal on CH1, and a clock that ticks like a screen. */
+export class Lab {
+  time = instant(100);
+  scope: Scope;
+  settings: Settings;
+  frame: Frame;
+  traces: Trace[] = [];
+
+  constructor(public signal: Signal, change: (settings: Settings) => void = () => {}) {
+    this.settings = defaults();
+    change(this.settings);
+    this.scope = new Scope(structuredClone(this.settings), [signal, nothing, nothing, nothing, nothing], this.time);
+    this.frame = this.run(0);
+  }
+
+  run(seconds: number, ticks = Math.max(1, Math.round(seconds * 30))): Frame {
+    for (let i = 0; i < ticks; i++) {
+      this.time = later(this.time, seconds / ticks);
+      this.frame = this.scope.frame(this.time);
+      if (this.frame.traces) this.traces = this.frame.traces;
+    }
+    return this.frame;
+  }
+
+  change(change: (settings: Settings) => void): void {
+    change(this.settings);
+    this.scope.set(structuredClone(this.settings), [this.signal, nothing, nothing, nothing, nothing]);
+  }
+}
+
+/** The value of a trace at a place across the screen, in divisions. */
+export function at({ from, step, low, high }: Trace, place: number): number {
+  const x = (place - from) / step;
+  const i = Math.min(low.length - 1, Math.max(0, Math.round(x)));
+  if (high) return (low[i]! + high[i]!) / 2;
+  const k = Math.min(low.length - 2, Math.max(0, Math.floor(x)));
+  return low[k]! + (x - k) * (low[k + 1]! - low[k]!);
+}
+export const range = ({ low, high }: Trace) => Math.max(...(high ?? low)) - Math.min(...low);

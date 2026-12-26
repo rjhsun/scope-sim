@@ -1,11 +1,69 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ScopeSim</title>
-  </head>
-  <body>
-    <p>The scope arrives in step 3 of the plan. Open mockup/index.html to see the design.</p>
-  </body>
+<html lang="en" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ScopeSim</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314181d'/%3E%3Cpath d='M4 16c4-14 8-14 12 0s8 14 12 0' fill='none' stroke='%23ffd83d' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+  <p class="small-screen">Enlarge the window or use a larger screen for comfortable controls.</p>
+  <p class="failure" id="failure" role="alert" hidden>The simulation stopped. Reload the page to start it again.</p>
+
+  <main id="fit">
+    <div id="stage">
+      <section class="scope" aria-label="Oscilloscope">
+        <div class="bezel">
+          <canvas id="screen" role="img" aria-label="Oscilloscope screen" aria-describedby="screen-text"></canvas>
+          <p class="screen-reader" id="screen-text"></p>
+          <div class="toast" id="toast" role="status" hidden></div>
+          <div class="soft-labels" id="soft-labels"></div>
+        </div>
+        <div class="soft-keys" id="soft-keys"></div>
+        <h1 class="plate"><span aria-hidden="true">SCOPESIM</span><span class="screen-reader">ScopeSim</span> <small>100 MHz &nbsp; 1 GSa/s</small></h1>
+
+        <div class="group" id="g-horizontal"><h2>Horizontal</h2></div>
+        <div class="group" id="g-run"><h2>Run control</h2></div>
+        <div class="group" id="g-entry"><h2>Entry</h2></div>
+        <div class="group" id="g-tools"><h2>Tools</h2></div>
+        <div class="group" id="g-vertical"><h2>Vertical</h2></div>
+        <div class="group" id="g-trigger"><h2>Trigger</h2></div>
+        <div id="bncs"></div>
+      </section>
+
+      <section class="card" id="challenge" aria-label="Try it">
+        <h2>Try it</h2>
+        <ol>
+          <li>Turn the time and volts knobs.</li>
+          <li>Turn Level above the sine. Compare Auto and Normal.</li>
+          <li>Press channel 2 to see the sync output.</li>
+          <li>Press Run / Stop. Then zoom in and pan.</li>
+        </ol>
+      </section>
+
+      <section class="card" id="generator" aria-label="Function generator">
+        <h2>Function generator</h2>
+        <div class="waves" id="gen-waves" role="group" aria-label="Waveform"></div>
+        <div id="gen-settings"></div>
+      </section>
+
+      <section id="mat" aria-label="Connections">
+        <h2>Connections</h2>
+        <dl>
+          <dt>CH1</dt><dd>Generator Output</dd>
+          <dt>CH2</dt><dd>Generator Sync</dd>
+          <dt>CH3, CH4, EXT</dt><dd>Nothing</dd>
+        </dl>
+        <p>Every input has a 10x probe. Boards and movable probes arrive in step 5.</p>
+      </section>
+    </div>
+  </main>
+
+  <svg class="screen-reader" aria-hidden="true">
+    <defs>
+      <linearGradient id="steel" x2="1" y2="0.5"><stop stop-color="#9aa2ab"/><stop offset=".4" stop-color="#eef1f4"/><stop offset="1" stop-color="#9ba3ad"/></linearGradient>
+    </defs>
+  </svg>
+  <script type="module" src="/src/main.ts"></script>
+</body>
 </html>

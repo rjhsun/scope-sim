@@ -1,0 +1,120 @@
+import './style.css';
+import './instrument.css';
+import type { Generator } from './bench/generator';
+import { $, refresh, watch } from './panel/dom';
+import { buildGenerator } from './panel/generator';
+import { setKnobScale } from './panel/knob';
+import { buildPanel, setLevel } from './panel/panel';
+import type { PanelState } from './panel/panel';
+import { describe, draw } from './panel/screen';
+import type { Trace } from './scope/record';
+import type { Command, Frame } from './scope/scope';
+import { defaults } from './scope/settings';
+import type { Request } from './scope/worker';
+
+const generator: Generator = { shape: 'sine', freq: 1000, ampl: 2, offset: 0, duty: 0.2 };
+const state: PanelState = { settings: defaults(), mode: 'run', selected: 0, levelShown: false, fine: { time: false, channels: [false, false, false, false] } };
+
+// The first look at the screen shows a steady sine. Every input has a 10x probe.
+[0.05, 0.2, 0.1, 0.1].forEach((scale, i) => Object.assign(state.settings.channels[i]!, { scale, ratio: 10 }));
+
+// ---------------------------------------------------------------- Scope worker
+
+const worker = new Worker(new URL('./scope/worker.ts', import.meta.url), { type: 'module' });
+let commands: Command[] = [];
+let dirty = true;
+let waiting = false;
+let frame: Frame | null = null;
+let traces: Trace[] = [];
+let stale = true;
+
+const changed = () => { dirty = true; };
+const press = (command: Command) => {
+  commands.push(command);
+  // Show the new lamp at once. The scope confirms it with the next frame.
+  if (command !== 'force' && command !== 'middle') state.mode = command;
+};
+
+worker.addEventListener('message', ({ data }: MessageEvent<Frame>) => {
+  waiting = false;
+  frame = data;
+  if (data.traces) traces = data.traces;
+  if (data.middle !== undefined) { setLevel(state, data.middle); changed(); refresh(); }
+  if (state.mode !== data.mode && !commands.length) { state.mode = data.mode; refresh(); }
+  stale = true;
+});
+worker.addEventListener('error', () => { $('failure').hidden = false; });
+
+function ask(): void {
+  if (waiting) return;
+  waiting = true;
+  const request: Request = { commands, ...(dirty ? { change: { settings: state.settings, generator } } : {}) };
+  worker.postMessage(request);
+  commands = [];
+  dirty = false;
+}
+
+// ---------------------------------------------------------------- Page
+
+const LAYOUTS = { tall: { w: 1008, h: 748 }, wide: { w: 1264, h: 648 } };
+let scale = 1;
+
+/** Use the layout that gives larger controls. Prefer the tall one when they are close. */
+function fit(): void {
+  const box = $('fit').getBoundingClientRect();
+  const { clientWidth, clientHeight } = document.documentElement;
+  const scaleFor = ({ w, h }: { w: number; h: number }, width: number, height: number) => Math.min((width - 12) / w, (height - 12) / h, 2);
+  const [tall, wide] = [scaleFor(LAYOUTS.tall, clientWidth, clientHeight), scaleFor(LAYOUTS.wide, clientWidth, clientHeight)];
+  const name = wide > tall * 1.06 ? 'wide' : 'tall';
+  document.body.classList.toggle('small', Math.max(tall, wide) < 0.85);
+  const { w, h } = LAYOUTS[name];
+  scale = scaleFor(LAYOUTS[name], box.width, box.height);
+  setKnobScale(scale);
+  $('stage').className = name;
+  Object.assign($('stage').style, {
+    width: `${w}px`, height: `${h}px`,
+    transform: `translate(${(box.width - w * scale) / 2}px, ${(box.height - h * scale) / 2}px) scale(${scale})`,
+  });
+  stale = true;
+}
+
+// The page follows the system theme until the key picks the other one.
+const THEME = 'scope-sim-theme';
+const root = document.documentElement;
+try { root.dataset.theme = localStorage.getItem(THEME) ?? 'system'; } catch { /* Storage can be off. */ }
+function switchTheme(): void {
+  const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  const now = root.dataset.theme === 'system' ? system : root.dataset.theme;
+  const next = now === 'dark' ? 'light' : 'dark';
+  root.dataset.theme = next === system ? 'system' : next;
+  try { localStorage.setItem(THEME, root.dataset.theme); } catch { /* Storage can be off. */ }
+}
+
+buildPanel(state, { changed, press, theme: switchTheme });
+buildGenerator(generator, changed);
+watch(() => { stale = true; });
+new ResizeObserver(fit).observe($('fit'));
+fit();
+refresh();
+
+const canvas = $<HTMLCanvasElement>('screen');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let askedAt = 0;
+let describedAt = 0;
+let levelShown = false;
+function tick(time: number): void {
+  requestAnimationFrame(tick);
+  if (time - askedAt >= (calm.matches && !dirty && !commands.length ? 250 : 31)) { askedAt = time; ask(); }
+  if (!frame) return;
+  if (stale || levelShown !== state.levelShown) {
+    draw(canvas, Math.min(3, Math.max(1, (devicePixelRatio || 1) * scale)), { settings: state.settings, frame, traces, selected: state.selected, levelShown: state.levelShown });
+    stale = false;
+    levelShown = state.levelShown;
+  }
+  if (time - describedAt > 1000) {
+    describedAt = time;
+    const text = describe(state.settings, frame);
+    if ($('screen-text').textContent !== text) $('screen-text').textContent = text;
+  }
+}
+requestAnimationFrame(tick);

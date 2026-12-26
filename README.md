@@ -2,7 +2,7 @@
 
 An oscilloscope simulator for learning to acquire, display and measure an unknown signal.
 
-The simulation is under construction. Open `mockup/index.html` to try the design.
+The simulation is under construction. The generator, the edge trigger and the main scope controls work. Dimmed keys arrive in later steps of `PLAN.md`. Open `mockup/index.html` to try the full design.
 
 ## Develop
 
@@ -10,7 +10,7 @@ Use Node 24.22 and pnpm.
 
 ```sh
 pnpm install
-pnpm test
+pnpm dev
 ```
 
 | Command | Does |
@@ -25,6 +25,10 @@ pnpm test
 |---|---|
 | `src/signals` | Waveforms made of sines and straight lines, time and noise |
 | `src/circuit` | Circuit solver, steady state response, probe and front end |
-| `src/bench` | Function generator |
+| `src/bench` | Function generator and its fixed connections |
+| `src/scope` | Settings, trigger, records and the worker that runs them |
+| `src/panel` | Knobs, keys and screen drawing |
+| `src/main.ts` | The page |
+| `tests` | Unit tests |
 | `mockup` | The approved design with canned signals |
 | `PLAN.md` | Decisions and scope |

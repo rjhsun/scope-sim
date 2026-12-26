@@ -1,0 +1,238 @@
+import type { Signal } from '../circuit/signal';
+import { PARTS } from '../circuit/probe';
+import { clamp } from '../number';
+import { between, later } from '../signals/time';
+import type { Instant } from '../signals/time';
+import { view } from './record';
+import type { Record, Trace } from './record';
+import { DIVISIONS, sampleRate } from './settings';
+import type { Settings } from './settings';
+import { eventIn, extremes, findEdge, periodOf } from './trigger';
+import type { Primed } from './trigger';
+
+/** What reaches CH1 to CH4 and EXT, in volts at the input. */
+export type Inputs = readonly Signal[];
+export type Mode = 'run' | 'single' | 'stop';
+export type Command = 'run' | 'stop' | 'single' | 'force' | 'middle';
+export type State = 'Stop' | 'Wait' | 'Auto' | 'Trig’d';
+
+export interface Frame {
+  state: State;
+  mode: Mode;
+  /** Sample rate of what is on the screen. */
+  rate: number;
+  /** Null when the picture has not changed. */
+  traces: Trace[] | null;
+  /** Sweeps drawn on top of each other. */
+  sweeps: number;
+  /** The middle of the trigger signal, after the command that asks for it. */
+  middle?: number;
+}
+
+/** Hysteresis of the trigger, in divisions for a channel and in volts for EXT. */
+const HYSTERESIS = { divisions: 0.3, ext: 0.015 };
+/** Auto sweeps without a trigger after this time, or after one full screen if that takes longer. */
+const PATIENCE = 0.05;
+/** Time between two sweeps when the scope cannot see a trigger. */
+const BUSY = 2e-5;
+const LOOKS = 20000;
+const MOST_SWEEPS = 4;
+/** Samples to read for one picture. */
+const MOST_SAMPLES = 4e5;
+const LINE: Signal = { offset: 0, sines: [{ ampl: 1, freq: PARTS.mains, phase: 0 }], runs: [] };
+
+/** The instrument behind the panel. It lives on a clock that the caller moves forward. */
+export class Scope {
+  private mode: Mode = 'run';
+  /** Start of the search for a trigger. */
+  private cursor: Instant;
+  private waitingSince: Instant;
+  private primed: Primed = { below: false, above: false };
+  private pending: { at: Instant; triggered: boolean } | null = null;
+  private forced = false;
+  private shown: Record[] = [];
+  private lastEdge: Instant | null = null;
+  private fresh = true;
+  private count = 0;
+  private middle: number | undefined;
+
+  constructor(private settings: Settings, private inputs: Inputs, private now: Instant) {
+    this.cursor = this.waitingSince = now;
+    this.arm();
+  }
+
+  set(settings: Settings, inputs: Inputs): void {
+    const timing = ({ tdiv, delay, trigger, memory }: Settings) => JSON.stringify([tdiv, delay, trigger, memory]);
+    const again = inputs !== this.inputs || timing(settings) !== timing(this.settings) || sampleRate(settings) !== sampleRate(this.settings);
+    this.settings = settings;
+    this.inputs = inputs;
+    this.fresh = true;
+    if (again && this.mode !== 'stop') this.arm();
+  }
+
+  press(command: Command): void {
+    if (command === 'force') this.forced = this.mode !== 'stop';
+    else if (command === 'middle') {
+      const [low, high] = extremes(this.source(), this.now);
+      this.middle = (low + high) / 2;
+    } else {
+      this.mode = command;
+      this.forced = false;
+      this.fresh = true;
+      if (command === 'stop') this.shown = this.shown.slice(-1);
+      else this.arm();
+      // Single shows nothing until its event arrives.
+      if (command === 'single') this.shown = [];
+    }
+  }
+
+  /** Move the clock forward and describe the screen. */
+  frame(now: Instant): Frame {
+    this.now = now;
+    if (this.mode !== 'stop') this.acquire();
+    const { settings } = this;
+    const last = this.shown.at(-1);
+    const frame: Frame = {
+      state: this.state(),
+      mode: this.mode,
+      rate: this.mode === 'stop' && last ? 1 / last.step : sampleRate(settings),
+      traces: this.fresh ? this.shown.flatMap((record) => settings.channels.flatMap((channel, i) => (
+        channel.on && record.inputs[i] ? view(record, i, settings, channel) ?? [] : []))) : null,
+      sweeps: this.shown.length,
+      ...(this.middle === undefined ? {} : { middle: this.middle }),
+    };
+    this.fresh = false;
+    this.middle = undefined;
+    return frame;
+  }
+
+  private source(): Signal {
+    return this.settings.trigger.source === 5 ? LINE : this.inputs[this.settings.trigger.source]!;
+  }
+
+  /** The record reaches equally far to both sides of the screen center. */
+  private span(): { from: number; to: number; step: number } {
+    const { delay, memory } = this.settings;
+    const step = 1 / sampleRate(this.settings);
+    return { from: delay - (memory / 2) * step, to: delay + (memory / 2) * step, step };
+  }
+
+  /** Start to fill the memory. A trigger counts once the part before it is full. */
+  private arm(): void {
+    this.pending = null;
+    this.startSearch(later(this.now, Math.max(0, -this.screenStart())));
+  }
+
+  private startSearch(from: Instant): void {
+    this.cursor = this.waitingSince = from;
+    this.primed = { below: false, above: false };
+  }
+
+  /** The screen needs only its own part of the record, so do not wait for the rest. */
+  private screenStart(): number {
+    return this.settings.delay - (DIVISIONS.across / 2) * this.settings.tdiv;
+  }
+
+  private screenEnd(): number {
+    return Math.max(0, this.settings.delay + (DIVISIONS.across / 2) * this.settings.tdiv);
+  }
+
+  private acquire(): void {
+    const { settings } = this;
+    const on = settings.channels.filter((channel) => channel.on).length;
+    const read = DIVISIONS.across * settings.tdiv * sampleRate(settings) * Math.max(1, on);
+    const most = this.mode === 'single' ? 1 : clamp(Math.floor(MOST_SAMPLES / read), 1, MOST_SWEEPS);
+    const caught: Record[] = [];
+    while (caught.length < most) {
+      this.pending ??= this.search();
+      if (!this.pending || between(later(this.pending.at, this.screenEnd()), this.now) < 0) break;
+      const { at, triggered } = this.pending;
+      caught.push(this.capture(at, triggered));
+      this.pending = null;
+      if (triggered) this.lastEdge = this.now;
+      if (this.mode === 'single') { this.mode = 'stop'; break; }
+      this.rearm(at);
+      if (!triggered) break;
+    }
+    if (caught.length) { this.shown = caught; this.fresh = true; }
+  }
+
+  private search(): { at: Instant; triggered: boolean } | null {
+    const { trigger, channels, tdiv } = this.settings;
+    if (this.forced) {
+      this.forced = false;
+      return { at: this.now, triggered: false };
+    }
+    const span = between(this.cursor, this.now);
+    if (span <= 0) return null;
+    const signal = this.source();
+    const edge = {
+      slope: trigger.slope,
+      level: trigger.source === 5 ? 0 : trigger.level,
+      hysteresis: trigger.source < 4 ? HYSTERESIS.divisions * channels[trigger.source]!.scale : HYSTERESIS.ext,
+    };
+    const find = (from: Instant, primed?: Primed) => {
+      const found = findEdge(signal, from, between(from, this.now), edge, LOOKS, primed);
+      return found === null ? null : { at: later(from, found), triggered: true };
+    };
+    let found = find(this.cursor, this.primed);
+    if (!found) {
+      // A single event must not fall into the time that the search skips.
+      const event = eventIn(signal, this.cursor, this.now);
+      if (event) found = find(later(event, -1e-9));
+    }
+    if (found) return found;
+    this.cursor = this.now;
+    const patience = Math.max(PATIENCE, DIVISIONS.across * tdiv);
+    if (this.mode === 'run' && trigger.mode === 'Auto' && between(this.waitingSince, this.now) > patience) {
+      // A random moment, since nothing ties the sweep to the signal.
+      return { at: later(this.now, -1e-3 * this.random()), triggered: false };
+    }
+    return null;
+  }
+
+  private capture(trigger: Instant, triggered: boolean): Record {
+    const { from, step } = this.span();
+    this.count++;
+    return {
+      trigger,
+      triggered,
+      // The sample clock runs on its own, so the trigger falls anywhere between two samples.
+      first: from + this.random() * step,
+      step,
+      count: this.settings.memory,
+      seed: this.count,
+      inputs: this.settings.channels.map(({ on, scale, pos }, i) => (on ? { signal: this.inputs[i]!, scale, pos } : null)),
+    };
+  }
+
+  /** Get ready for the next trigger, then skip most of the time that is left before now. */
+  private rearm(edge: Instant): void {
+    const ready = this.screenEnd() + BUSY * (1 + this.random()) + Math.max(0, -this.screenStart());
+    const next = later(edge, Math.max(ready, this.settings.trigger.holdoff));
+    const spare = (between(next, this.now) - this.screenEnd()) / 2;
+    const signal = this.source();
+    let skip = 0;
+    if (spare > 0 && !eventIn(signal, next, this.now)) {
+      // Whole cycles keep the place in the pattern, so holdoff works as if no sweep was skipped.
+      const period = periodOf(signal);
+      skip = period ? Math.floor(spare / period) * period : spare;
+    }
+    this.startSearch(later(next, skip));
+  }
+
+  private state(): State {
+    if (this.mode === 'stop') return 'Stop';
+    if (this.mode === 'single') return 'Wait';
+    const recent = this.lastEdge && between(this.lastEdge, this.now) < Math.max(0.3, 2.5 * DIVISIONS.across * this.settings.tdiv);
+    if (recent && this.shown.at(-1)?.triggered !== false) return 'Trig’d';
+    return this.settings.trigger.mode === 'Auto' ? 'Auto' : 'Wait';
+  }
+
+  /** Repeatable random numbers from 0 to 1. */
+  private draws = 1;
+  private random(): number {
+    this.draws = (Math.imul(this.draws, 1664525) + 1013904223) >>> 0;
+    return this.draws / 2 ** 32;
+  }
+}

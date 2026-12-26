@@ -1,0 +1,151 @@
+import { valueAt } from '../circuit/signal';
+import type { Signal } from '../circuit/signal';
+import { between, later, phaseIn, wrap } from '../signals/time';
+import type { Instant } from '../signals/time';
+
+/** Times in a cycle where a part of a signal can turn. It runs one way between them, or nearly so. */
+interface Grid {
+  period: number;
+  start: Instant;
+  at: number[];
+}
+
+/** Points in one cycle of a sine. */
+const SINE_POINTS = 32;
+/** Where to look at a decay, in time constants. */
+const DECAY = [0.3, 0.7, 1.2, 2, 3, 5, 8];
+const origin: Instant = { whole: 0, part: 0 };
+
+const known = new WeakMap<Signal, Grid[]>();
+
+function gridsOf(signal: Signal): Grid[] {
+  const found = known.get(signal);
+  if (found) return found;
+  const grids: Grid[] = signal.sines.filter(({ ampl }) => ampl > 1e-9).map(({ freq }) => ({
+    period: 1 / freq, start: origin, at: Array.from({ length: SINE_POINTS }, (_, i) => i / SINE_POINTS / freq),
+  }));
+  for (const { lines, poles, startRe, startIm } of signal.runs) {
+    const at: number[] = [];
+    lines.at.forEach((begin, i) => {
+      const length = (lines.at[i + 1] ?? lines.period) - begin;
+      const offsets = [0];
+      poles.forEach(({ re, im }, m) => {
+        const k = i * poles.length + m;
+        if (Math.abs(startRe[k]!) + Math.abs(startIm[k]!) < 1e-9) return;
+        if (im === 0) offsets.push(...DECAY.map((x) => x / -re));
+        else {
+          const step = (2 * Math.PI) / Math.abs(im) / 10;
+          for (let n = 1; n <= 80 && n * step * -re < 7; n++) offsets.push(n * step);
+        }
+      });
+      at.push(...offsets.filter((x) => x < length).map((x) => begin + x));
+    });
+    grids.push({ period: lines.period, start: lines.start, at: [...new Set(at)].sort((a, b) => a - b) });
+  }
+  known.set(signal, grids);
+  return grids;
+}
+
+/** Walks through every time that matters, in seconds after a starting moment. */
+class Walk {
+  private readonly parts: { at: number[]; period: number; base: number; next: number }[];
+
+  constructor(signal: Signal, from: Instant) {
+    this.parts = gridsOf(signal).map(({ at, period, start }) => {
+      const phase = Number.isFinite(period) ? wrap(phaseIn(from, period) - phaseIn(start, period), period) : between(start, from);
+      const next = at.findIndex((t) => t > phase);
+      return next >= 0 ? { at, period, base: -phase, next } : { at, period, base: period - phase, next: 0 };
+    });
+  }
+
+  next(): number {
+    let best = Infinity;
+    for (const { at, base, next } of this.parts) best = Math.min(best, base + at[next]!);
+    if (best === Infinity) return best;
+    for (const part of this.parts) {
+      // Parts that share a time move on together.
+      while (part.base + part.at[part.next]! <= best) {
+        part.next++;
+        if (part.next === part.at.length) { part.next = 0; part.base += part.period; }
+      }
+    }
+    return best;
+  }
+}
+
+export interface Edge {
+  slope: 'Rising' | 'Falling' | 'Either';
+  level: number;
+  /** How far the signal must move past the level before the next edge counts. */
+  hysteresis: number;
+}
+
+/** Whether the signal has been far enough from the level for an edge to count. */
+export interface Primed {
+  below: boolean;
+  above: boolean;
+}
+
+/**
+ * Find the first edge after a moment, in seconds after it. Give up after a number of looks,
+ * since a real trigger also misses what happens while the scope is busy.
+ * A search that continues an earlier one passes the same primed object again.
+ */
+export function findEdge(signal: Signal, from: Instant, span: number, { slope, level, hysteresis }: Edge, looks: number, primed: Primed = { below: false, above: false }): number | null {
+  const at = (t: number) => valueAt(signal, later(from, t));
+  const walk = new Walk(signal, from);
+  let before = 0;
+  let value = at(0);
+  primed.below ||= value < level - hysteresis;
+  primed.above ||= value > level + hysteresis;
+  for (let i = 0; i < looks && before < span; i++) {
+    const t = Math.min(walk.next(), span);
+    value = at(t);
+    const rising = primed.below && value >= level;
+    const falling = primed.above && value <= level;
+    if ((rising && slope !== 'Falling') || (falling && slope !== 'Rising')) {
+      let [low, high] = [before, t];
+      for (let j = 0; j < 60 && high - low > 1e-15; j++) {
+        const middle = (low + high) / 2;
+        if ((at(middle) >= level) === rising) high = middle; else low = middle;
+      }
+      return high;
+    }
+    if (rising) primed.below = false;
+    if (falling) primed.above = false;
+    if (value < level - hysteresis) primed.below = true;
+    if (value > level + hysteresis) primed.above = true;
+    before = t;
+  }
+  // The rest of the span went unseen, so the signal could be anywhere.
+  if (before < span) primed.below = primed.above = false;
+  return null;
+}
+
+/** The lowest and highest value over one cycle of the slowest part. */
+export function extremes(signal: Signal, from: Instant, looks = 6000): [low: number, high: number] {
+  const walk = new Walk(signal, from);
+  const span = Math.max(0, ...gridsOf(signal).map(({ period }) => (Number.isFinite(period) ? period : 0)));
+  let low = valueAt(signal, from);
+  let high = low;
+  for (let i = 0, t = walk.next(); i < looks && t <= span; i++, t = walk.next()) {
+    const value = valueAt(signal, later(from, t));
+    low = Math.min(low, value);
+    high = Math.max(high, value);
+  }
+  return [low, high];
+}
+
+/** The time after which a signal repeats, or null when its parts do not share one. */
+export function periodOf(signal: Signal): number | null {
+  const periods = new Set(gridsOf(signal).map(({ period }) => period));
+  const [period] = periods;
+  return periods.size === 1 && Number.isFinite(period) ? period! : null;
+}
+
+/** The start of the first single event after one moment and up to another. */
+export function eventIn(signal: Signal, after: Instant, until: Instant): Instant | null {
+  const starts = gridsOf(signal).filter(({ period, start }) => !Number.isFinite(period) && between(after, start) > 0 && between(start, until) >= 0)
+    .map(({ start }) => start).sort((a, b) => between(b, a));
+  return starts[0] ?? null;
+}

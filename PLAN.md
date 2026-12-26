@@ -257,11 +257,25 @@ Step through each waveform at a rate set by its own fastest feature, then refine
 
 Apply hysteresis, holdoff and trigger coupling. Auto mode sweeps untriggered after a timeout. Normal mode keeps the last trace and shows that it is waiting.
 
+| Item | Value |
+|---|---|
+| Hysteresis | 0.3 division, or 15 mV on EXT |
+| Auto timeout | 50 ms or one screen, whichever is longer |
+| Busy time after each sweep | 20 µs |
+| Sweeps per frame | Up to 4, and fewer with more points |
+| Noise | 0.02 division plus 0.1 mV at the input |
+
+Carry the hysteresis state from one frame to the next. An edge that falls between two frames then still counts.
+
+### Records
+
+Store the start time and the settings of a record, then compute its samples when the screen needs them. The noise depends only on the sample number, so a stopped trace never changes.
+
 ### Drawing
 
 Run acquisition, measurements and FFT in a web worker. Draw the screen on a 2D canvas. Use sin(x)/x interpolation when samples are sparse and minimum to maximum columns when they are dense. Overlay the sweeps captured in each frame so an unstable trigger looks unstable.
 
-Aim for at least 30 frames per second with four channels at 100k points. Reading the signals takes 2 to 104 ms for that many points. The slowest case is a 10 MHz clock on a slow time scale, so speed it up in step 9 if it shows.
+Aim for at least 30 frames per second with four channels at 100k points. Reading the signals takes 2 to 104 ms for that many points. The slowest case is a 10 MHz clock on a slow time scale, so speed it up in step 9 if it shows. With one 25 MHz square wave at 100 µs/div, a frame of 4 sweeps takes about 100 ms. The panel stays smooth, because that work runs in the worker.
 
 ## Files
 
@@ -285,7 +299,7 @@ Keep `signals`, `circuit`, `scope` and `challenges` free of page code so unit te
 |---|---|---|
 | 1 | Clickable mockup of the panel and bench with a canned trace. Done | Layout, knob feel and probe dragging are approved |
 | 2 | Project setup, signals and circuit models. Done | Results match closed formulas and a brute force integration |
-| 3 | Acquisition, edge trigger, Auto, Normal and Single, screen drawing | A generator sine locks, stops and rescales correctly |
+| 3 | Acquisition, edge trigger, Auto, Normal and Single, screen drawing. Done | A generator sine locks, stops and rescales correctly |
 | 4 | Vertical, horizontal, trigger and channel menus, Auto Scale, Default Setup | Every control in the first six rows of the controls table works, except the pulse width trigger |
 | 5 | Probes, grounding faults and all four boards | Every row of the fault table reproduces |
 | 6 | Measurements, cursors, acquisition modes and math | Readings match known signals within the expected resolution |
