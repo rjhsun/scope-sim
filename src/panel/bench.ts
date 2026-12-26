@@ -22,11 +22,13 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, props: Record<string,
 }
 
 /** From the point of a tip to the start of its cable. A clip is less than a quarter as long. */
-const LENGTH = 94;
+const LENGTH = 141;
+/** How much larger the bench shows the parts drawn below. */
+const SIZE = 1.5;
 /** How close a tip or a clip must come to a point to snap to it. */
 const REACH = 24;
-const CLIP = '<rect class="hit" x="-10" y="-6" width="20" height="32" rx="6"/><path class="metal" d="M-.5 0L-4 8.500h3.500zM.5 0L4 8.500h-3.500z"/><path class="body" d="M-4 8h8l-1.200 12h-5.600z"/><rect class="band" x="-3.500" y="12.500" width="7" height="2.500"/>';
-const TIP = '<rect class="hit" x="-11" y="-5" width="22" height="100" rx="8"/><path class="metal" d="M0 0l-1.200 3v6h2.400v-6z"/><path class="sleeve" d="M-1.800 8h3.600l2.200 21h-8z"/><path class="body" d="M-3 80h6l-1 14h-4z"/><path class="body" d="M-4 32.500h8l1 10-.7 38a1.500 1.500 0 0 1-1.500 1.500h-5.600a1.500 1.500 0 0 1-1.500-1.500l-.7-38z"/><rect class="body" x="-7" y="29" width="14" height="4" rx="1.500"/><rect class="band" x="-4.300" y="34.500" width="8.600" height="3"/><rect class="slot" x="-2" y="44.500" width="4" height="11" rx="1"/><rect class="slide" x="-1.500" y="45.500" width="3" height="4" rx=".500"/><rect class="band" x="-4.300" y="72" width="8.600" height="5"/>';
+const CLIP = '<rect class="hit" x="-8" y="-4" width="16" height="26" rx="5"/><path class="metal" d="M-.5 0L-4 8.500h3.500zM.5 0L4 8.500h-3.500z"/><path class="body" d="M-4 8h8l-1.200 12h-5.600z"/><rect class="band" x="-3.500" y="12.500" width="7" height="2.500"/>';
+const TIP = '<rect class="hit" x="-9" y="-4" width="18" height="99" rx="7"/><path class="metal" d="M0 0l-1.200 3v6h2.400v-6z"/><path class="sleeve" d="M-1.800 8h3.600l2.200 21h-8z"/><path class="body" d="M-3 80h6l-1 14h-4z"/><path class="body" d="M-4 32.500h8l1 10-.7 38a1.500 1.500 0 0 1-1.500 1.500h-5.600a1.500 1.500 0 0 1-1.500-1.500l-.7-38z"/><rect class="body" x="-7" y="29" width="14" height="4" rx="1.500"/><rect class="band" x="-4.300" y="34.500" width="8.600" height="3"/><rect class="slot" x="-2" y="44.500" width="4" height="11" rx="1"/><rect class="slide" x="-1.500" y="45.500" width="3" height="4" rx=".500"/><rect class="band" x="-4.300" y="72" width="8.600" height="5"/>';
 
 export interface BenchView {
   /** Move everything to its place in a layout. */
@@ -75,7 +77,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     const [x, y] = LAYOUTS[layout].pcb;
     // A hidden part must not show its usual value.
     const art = bench.unknowns.capacitor ? ART[bench.board].replace('10 nF', '?') : ART[bench.board];
-    const board = svg('g', { transform: `translate(${x} ${y})` }, `<rect class="pcb" width="${PCB.w}" height="${PCB.h}" rx="7"/>${art}`);
+    const board = svg('g', { transform: `translate(${x} ${y})` }, `<rect class="pcb" width="${PCB.w[layout]}" height="${PCB.h}" rx="7"/>${art}`);
     if (bench.board === 'Digital') board.append(pushButton());
     $('layer-board').replaceChildren(board);
     // Names and values lie above the probes, so cables and clips never hide them.
@@ -94,7 +96,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     }));
     const fault = $('fault');
     // Beside or above the board, so both clips stay in view.
-    Object.assign(fault.style, layout === 'wide' ? { left: '578px', top: '616px', width: '424px' } : { left: `${x}px`, top: `${y - 42}px`, width: `${PCB.w}px` });
+    Object.assign(fault.style, layout === 'wide' ? { left: '552px', top: '616px', width: '450px' } : { left: `${x + 62}px`, top: `${y - 42}px`, width: `${PCB.w.tall - 62}px` });
     if (bench.shorted) {
       const say = ({ probe, point }: Contact) => `clip ${probe < 4 ? probe + 1 : 'EXT'} on ${pointAt(point).name}`;
       const text = `${say(bench.shorted.live)} and ${say(bench.shorted.other)} meet in the scope. The board shut down.`;
@@ -143,7 +145,10 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
 
   // -------------------------------------------------------------- Probes
 
-  const home = (i: number): Spot => ({ x: columnX(i) - 16, y: 608 });
+  // Beside the board, probes hang down. Above it they have less room, so they hang at an angle.
+  const home = (i: number): Spot => (layout === 'wide' ? { x: columnX(i) - 20, y: 656 } : { x: columnX(i) - 98, y: 609 });
+  /** Where a loose clip hangs from its tip. */
+  const hang = () => (layout === 'wide' ? [47, -14] : [60, 2]) as [number, number];
   function tipSpot(i: number): Spot {
     const { tip } = bench.probes[i]!;
     return tip === null ? loose[i]!.tip ?? home(i) : spotOf(pointAt(tip));
@@ -156,7 +161,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     const tip = tipSpot(i);
     // Beside the board, probes lean far over. The clip then hangs below the probe to stay in view.
     const [x, y] = LAYOUTS[layout].pcb;
-    const [dx, dy] = layout === 'wide' && tip.y > y && tip.x < x + PCB.w ? [42, 14] : [32, -10];
+    const [dx, dy] = layout === 'wide' && tip.y > y && tip.x < x + PCB.w.wide ? [63, 20] : hang();
     return { x: clamp(tip.x + dx, 10, LAYOUTS[layout].w - 10), y: tip.y + dy };
   }
 
@@ -194,21 +199,24 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
       const plug = { x: columnX(i), y: 511 };
       const p = tipSpot(i);
       const c = clipSpot(i);
-      // Keep the body within 65 degrees of vertical, above a board point and below a scope terminal.
+      // Keep the body within 72 degrees of vertical, above a board point and below a scope terminal.
       const fall = plug.y - p.y;
       const side = fall > -40 && fall < 0 ? -1 : Math.sign(fall) || -1;
       // A probe on a scope terminal lies flatter, clear of the board tabs.
-      const flattest = probe.tip !== null && pointAt(probe.tip).place === 'Scope' ? 1 : -1.13;
-      const lean = clamp(Math.atan2(plug.x - p.x, Math.abs(fall) + 30), flattest, 1.13);
+      const onScope = probe.tip !== null && pointAt(probe.tip).place === 'Scope';
+      let lean = onScope ? 1.28 : clamp(Math.atan2(plug.x - p.x, Math.abs(fall) + 30), -1.25, 1.25);
+      // At rest or on a point, a long body leans over enough to stay below the plug.
+      if (side < 0 && !loose[i]!.tip) lean = (Math.sign(lean) || 1) * clamp(Math.acos(clamp((-fall - 3) / LENGTH, 0, 1)), Math.abs(lean), 1.25);
       const [dx, dy] = [Math.sin(lean), side * Math.cos(lean)];
-      tip.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${turned(dx, dy)})`);
+      tip.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${turned(dx, dy)}) scale(${SIZE})`);
       tip.querySelector('.slide')!.setAttribute('y', probe.ten ? '50.5' : '45.5');
       const tail = { x: p.x + dx * LENGTH, y: p.y + dy * LENGTH };
-      const bend = Math.min(60, Math.hypot(tail.x - plug.x, tail.y - plug.y) * 0.45);
+      // From a scope terminal, the cable loops around the tag instead of across its screw.
+      const bend = Math.min(60, (onScope ? 50 : 0) + Math.hypot(tail.x - plug.x, tail.y - plug.y) * 0.45);
       const path = `M${plug.x} ${plug.y}C${plug.x} ${plug.y + bend} ${tail.x + dx * bend} ${tail.y + dy * bend} ${tail.x} ${tail.y}`;
       for (const cable of cables) cable.setAttribute('d', path);
 
-      const root = { x: p.x + dx * 33, y: p.y + dy * 33 };
+      const root = { x: p.x + dx * 33 * SIZE, y: p.y + dy * 33 * SIZE };
       const length = Math.hypot(root.x - c.x, root.y - c.y);
       let [cx, cy] = [0.6, -0.8];
       if (length >= 12) {
@@ -216,8 +224,8 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
         const size = Math.hypot(cx, cy);
         [cx, cy] = [cx / size, cy / size];
       }
-      clip.setAttribute('transform', `translate(${c.x} ${c.y}) rotate(${turned(cx, cy)})`);
-      const end = { x: c.x + cx * 20, y: c.y + cy * 20 };
+      clip.setAttribute('transform', `translate(${c.x} ${c.y}) rotate(${turned(cx, cy)}) scale(${SIZE})`);
+      const end = { x: c.x + cx * 20 * SIZE, y: c.y + cy * 20 * SIZE };
       const ground = `M${root.x} ${root.y}Q${(root.x + end.x) / 2} ${(root.y + end.y) / 2 + 10 + length * 0.12} ${end.x} ${end.y}`;
       for (const line of [edge, lead]) line.setAttribute('d', ground);
       const say = (id: string | null) => (id === null ? 'not connected' : title(pointAt(id)));
@@ -276,7 +284,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
       if (focused) handle.focus({ preventScroll: true });
       if (!moved) { openPoints(i, part); return; }
       const spot = loose[i]![part];
-      const rest = part === 'tip' ? home(i) : { x: home(i).x + 32, y: home(i).y - 10 };
+      const rest = part === 'tip' ? home(i) : { x: home(i).x + hang()[0], y: home(i).y + hang()[1] };
       if (target) attach(i, part, target);
       else if (spot && Math.hypot(spot.x - rest.x, spot.y - rest.y) < 40) attach(i, part, null);
       update();

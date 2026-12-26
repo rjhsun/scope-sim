@@ -1,7 +1,7 @@
 import type { BoardName } from '../bench/boards';
 
-/** Board drawings in a flat schematic style. Their coordinates match the test points of each board. */
-export const PCB = { w: 566, h: 140 };
+/** Board drawings in a flat schematic style. Their coordinates match the test points of each board. The wide layout has the narrower board, so probe 1 hangs clear of it. */
+export const PCB = { w: { tall: 566, wide: 540 }, h: 140 };
 
 const words = (x: number, y: number, text: string, side = ''): string => `<text class="silk ${side}" x="${x}" y="${y}">${text}</text>`;
 const wire = (d: string): string => `<path class="wire" d="${d}"/>`;
@@ -16,14 +16,14 @@ const hangingResistor = (x: number, y: number, name: string): string => `${wire(
 const inductor = (x: number, y: number, name: string): string => `${symbol(`M${x - 24} ${y}a8 8 0 0 1 16 0a8 8 0 0 1 16 0a8 8 0 0 1 16 0`)}${words(x, y - 14, name, 'value')}`;
 
 /** Where the push button sits on the Digital board. */
-export const BUTTON = { x: 526, y: 100 };
+export const BUTTON = { x: 512, y: 100 };
 
 export const ART: Record<BoardName, string> = {
-  Filter: `${wire('M0 50H462')}${words(6, 66, 'Gen', 'left')}${resistor(108, 50, '1.6 kΩ')}${capacitor(212, 50, '10 nF')}
+  Filter: `${wire('M0 50H452')}${words(6, 66, 'Gen', 'left')}${resistor(108, 50, '1.6 kΩ')}${capacitor(212, 50, '10 nF')}
     <path class="part" d="M252 28v44l40-22z"/>${words(266, 54, '2x')}
-    ${resistor(381, 50, '1 MΩ')}${hangingResistor(462, 50, '1 MΩ')}`,
-  Digital: `${wire('M80 34H150V58M80 28H240V58M80 22H330V58M80 16H420V58M474 58H526V84')}${block(18, 8, 62, 58, 'MCU')}${words(BUTTON.x, BUTTON.y + 33, 'Press')}`,
-  Power: `${wire('M60 50H290M338 50H484')}${block(16, 32, 48, 36, 'AC in')}${block(170, 32, 62, 36, 'Switcher')}
-    ${inductor(314, 50, '10 µH')}${capacitor(364, 50, '')}${block(474, 32, 40, 36, 'Load')}`,
-  Mystery: `${wire('M140 36V58M235 36V58M330 36V58M425 36V58')}${block(106, 10, 354, 26, 'What comes out?')}`,
+    ${resistor(373, 50, '1 MΩ')}${hangingResistor(452, 50, '1 MΩ')}`,
+  Digital: `${wire('M80 34H150V58M80 28H240V58M80 22H330V58M80 16H420V58M466 58H512V84')}${block(18, 8, 62, 58, 'MCU')}${words(BUTTON.x, BUTTON.y + 33, 'Press')}`,
+  Power: `${wire('M60 50H290M338 50H466')}${block(16, 32, 48, 36, 'AC in')}${block(170, 32, 62, 36, 'Switcher')}
+    ${inductor(314, 50, '10 µH')}${capacitor(364, 50, '')}${block(450, 32, 38, 36, 'Load')}`,
+  Mystery: `${wire('M127 36V58M222 36V58M317 36V58M412 36V58')}${block(93, 10, 354, 26, 'What comes out?')}`,
 };

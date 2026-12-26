@@ -1,8 +1,9 @@
-import { addPeakToPeak, center, connect, connectInput, dial, drag, expect, hand, key, onStage, peakToPeak, press, screen, test } from './page';
+import type { Page } from '@playwright/test';
+import { addPeakToPeak, center, connect, connectInput, dial, drag, expect, hand, key, peakToPeak, press, screen, test } from './page';
 
 const TIME = 'Time per division';
-/** Where the tip of probe 1 rests on the stage. */
-const REST = [582, 608] as const;
+/** The end of a tip, wherever it rests. */
+const end = (page: Page, name: string) => center(hand(page, name).locator('.metal'));
 
 test('starts with nothing connected', async ({ page }) => {
   for (const name of ['Probe 1', 'Probe 2', 'Probe 3', 'Probe 4', 'EXT probe']) {
@@ -55,6 +56,28 @@ test('controls stay apart, and every name fits its key', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test('board names stay readable, and resting probes stay clear', async ({ page }) => {
+  for (const board of ['Filter', 'Digital', 'Power', 'Mystery']) {
+    await press(page.locator('#tabs').getByRole('button', { name: board }));
+    const problems = await page.evaluate(() => {
+      const all = (selector: string) => [...document.querySelectorAll(selector)].map((each) => ({ name: each.textContent!.trim() || each.closest('[aria-label]')?.getAttribute('aria-label') || each.getAttribute('class'), box: each.getBoundingClientRect() }));
+      const found: string[] = [];
+      const meet = (a: ReturnType<typeof all>[number], b: ReturnType<typeof all>[number]) => {
+        // The box around a name is a little taller than its letters.
+        const [across, down] = [Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left), Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top)];
+        if (across > 1 && down > 4) found.push(`${a.name} meets ${b.name}`);
+      };
+      const names = all('#layer-names text');
+      names.forEach((a, i) => [...names.slice(i + 1), ...all('#layer-board .symbol, #layer-board .part')].forEach((b) => meet(a, b)));
+      const edge = document.querySelector('.pcb')!.getBoundingClientRect().right;
+      for (const { name, box } of all('#layer-names .name:not(.off-board)')) if (box.right > edge - 3) found.push(`${name} leaves the board`);
+      for (const part of all('.grab .metal, .grab .band')) for (const other of all('.pcb, #tabs button')) meet(part, other);
+      return found;
+    });
+    expect(problems, board).toEqual([]);
+  }
+});
+
 test('knobs turn by drag and arrow keys, and push by press and Enter', async ({ page }) => {
   const knob = dial(page, TIME);
   const from = await center(knob);
@@ -78,7 +101,7 @@ test('the wheel turns a knob and does not scroll the page', async ({ page, isMob
 });
 
 test('a dragged tip reads its new point', async ({ page }) => {
-  await drag(page, await onStage(page, ...REST), await center(page.locator('#tp-f-in')));
+  await drag(page, await end(page, 'Probe 1 tip'), await center(page.locator('#tp-f-in')));
   await expect(hand(page, 'Probe 1 tip')).toHaveAttribute('aria-label', 'Probe 1 tip, Input');
   await addPeakToPeak(page);
   // The untrimmed probe shifts the reading by a few percent.
@@ -94,7 +117,7 @@ test('a dragged tip reads its new point', async ({ page }) => {
 
 test('a press on a tip lists the points', async ({ page }) => {
   // The body of the probe lies between its tip and its cable.
-  const { x, y } = await onStage(page, 673, 586);
+  const { x, y } = await center(hand(page, 'Probe 2 tip').locator('.slot'));
   if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
   const list = page.locator('#tp-menu');
   await expect(list).toContainText('Probe 2 tip');
@@ -319,7 +342,7 @@ test.describe('with a finger', () => {
     const from = await center(knob);
     await slide(from, { x: from.x, y: from.y - 20 });
     await expect(knob).toHaveAttribute('aria-valuetext', /^50\.0.µs/);
-    await slide(await onStage(page, ...REST), await center(page.locator('#tp-f-buf')));
+    await slide(await end(page, 'Probe 1 tip'), await center(page.locator('#tp-f-buf')));
     await expect(hand(page, 'Probe 1 tip')).toHaveAttribute('aria-label', 'Probe 1 tip, Buffer out');
   });
 });

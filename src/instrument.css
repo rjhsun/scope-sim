@@ -163,8 +163,8 @@
 .tag::before { content: ""; position: absolute; left: 20px; top: -65px; width: 22px; height: 63px; border-radius: 11px 11px 0 0; background: linear-gradient(90deg, #0004, #fff2 35%, #0000 60%, #0004), var(--molded); box-shadow: 0 1px 3px #0009; }
 .tag button { width: 29px; height: 25px; font-weight: 600; border: 1px solid #69727e; border-radius: 4px; background: #454c56; color: #fff; font-size: 12px; padding: 0 2px; }
 .tag .knob::before { inset: -3px; }
-#tabs { position: absolute; left: 5px; top: 5px; width: 112px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-#tabs button { height: 34px; border: 1px solid var(--edge); border-radius: 5px; background: var(--page); font-size: 12.500px; padding: 0; }
+#tabs { position: absolute; left: 5px; top: 5px; width: 56px; display: grid; gap: 4px; }
+#tabs button { height: 29px; border: 1px solid var(--edge); border-radius: 5px; background: var(--page); font-size: 12.500px; padding: 0; }
 #tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--page); font-weight: 600; }
 
 /* Boards */
@@ -192,11 +192,11 @@
 .push:active .cap { fill: #a32c26; }
 
 /* Probes */
-.cable { fill: none; stroke: var(--molded); stroke-width: 4.500; stroke-linecap: round; }
-.cable.stripe { stroke: var(--ring); stroke-width: 1.400; }
-.lead, .lead-edge { fill: none; stroke: light-dark(#16191d, #d3d9e0); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cable { fill: none; stroke: var(--molded); stroke-width: 6; stroke-linecap: round; }
+.cable.stripe { stroke: var(--ring); stroke-width: 1.800; }
+.lead, .lead-edge { fill: none; stroke: light-dark(#16191d, #d3d9e0); stroke-width: 2.500; stroke-linecap: round; stroke-linejoin: round; }
 /* A light edge in the light theme and a dark one in the dark theme keep leads clear on any background. */
-.lead-edge { stroke: light-dark(#eef2f5, #14171b); stroke-width: 4.500; }
+.lead-edge { stroke: light-dark(#eef2f5, #14171b); stroke-width: 5.500; }
 .grab { pointer-events: auto; cursor: grab; }
 .grab:active { cursor: grabbing; }
 .grab .hit { fill: transparent; }

@@ -43,14 +43,6 @@ export async function connectInput(page: Page): Promise<void> {
   await expect(screen(page)).toHaveText(/^Triggered\./);
 }
 
-/** A place on the stage in its own units, as a place in the window. */
-export async function onStage(page: Page, x: number, y: number): Promise<Spot> {
-  const stage = page.locator('#stage');
-  const box = (await stage.boundingBox())!;
-  const scale = box.width / await stage.evaluate((each: HTMLElement) => each.offsetWidth);
-  return { x: box.x + x * scale, y: box.y + y * scale };
-}
-
 export interface Spot { x: number; y: number }
 export async function center(target: Locator): Promise<Spot> {
   const box = await target.boundingBox();

@@ -134,7 +134,7 @@ Five identical passive probes connect to CH1 to CH4 and EXT. Each one has:
 - A 1x and 10x switch
 - A compensation trimmer that starts slightly wrong
 
-The page starts with nothing connected and every probe in its place below its input. Reset returns there too.
+The page starts with nothing connected and every probe in its place below its input. Reset returns there too. In the wide layout, resting probes hang down beside the board. In the tall layout, they hang at an angle above it.
 
 The keyboard path is a menu on each tip and clip that lists the test points and lights up the one in focus. A touch on the probe switches opens a larger copy of them. A finger on a probe never scrolls the page.
 
@@ -215,11 +215,15 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 |  [k1][k2][k3][k4][k5][k6]                               [Force]   |
 |  SCOPESIM | specs  gnd 1k    ◎     ◎     ◎     ◎     ◎ EXT        |
 +------------------------------|-----|-----|-----|-----|-----------+
-| Challenge | Generator | Board [Filter][Digital][Power][Mystery]   |
+| Challenge | Generator | [Filter]      probes at rest               |
+|           |           | [Digital]                                 |
+|           |           | [Power]                                   |
+|           |           | [Mystery]                                 |
+|           |           | board                                     |
 +------------------------------------------------------------------+
 ```
 
-This is the tall layout, which fits 1024 by 768 without scrolling. The wide layout keeps the scope as it is. The board moves under the screen, the probes hang beside it, and the challenge and generator cards stack on the right. It fits 1280 by 675.
+This is the tall layout, which fits 1024 by 768 without scrolling. The wide layout keeps the scope as it is. The board moves under the screen with its four buttons in one row above it, the probes hang beside it, and the challenge and generator cards stack on the right. It fits 1280 by 675.
 
 Keep the parts of the panel close to their size on a real scope, so nobody is surprised at the bench. The panel stands for 314 mm of width, like a Keysight DSOX1204G. The real sizes come from front photos of that scope and of a Rigol DHO804, to about 1 mm.
 
@@ -232,7 +236,7 @@ Keep the parts of the panel close to their size on a real scope, so nobody is su
 | Channel keys | 12 by 7 mm | 13 by 8 mm |
 | Screen width | 158 mm | 156 mm, but taller than a real one for a readable trace |
 
-Three parts differ on purpose. Each input sits below its own knobs, so the inputs are 27 mm apart instead of 34 mm. The 1 kHz and ground terminals are larger, so a probe is easy to place. Probes and boards are far below their true size.
+Three parts differ on purpose. Each input sits below its own knobs, so the inputs are 27 mm apart instead of 34 mm. The 1 kHz and ground terminals are larger, so a probe is easy to place. Probes and boards are far below their true size, but a probe is still more than twice as long as a large knob is wide so it is easy to see and grab.
 
 Keep the scope screen dark in both page themes. Help lists only the controls, in three parts with a softkey for each. It covers the lower part of the grid, so the readouts and part of the trace stay in view while a knob is tried. Show a short notice when the controls would shrink below 85 percent.
 
