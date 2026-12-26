@@ -53,7 +53,7 @@ export function inputsFor(bench: Bench, fronts: readonly Front[], pushes: readon
       others.forEach((other, i) => load(net, `other${i}`, other, other.at, earth));
       return net.respond(connect(net, 'probe', { ten, trim }, ground, { coupling, limit }, tip ?? undefined, back));
     });
-    const controls = { generator: bench.generator, pushes, unknowns };
+    const controls = { generator: bench.generator, pushes, unknowns, mystery: bench.mystery };
     return once(driven, JSON.stringify([setup, circuits.map(({ uses }) => uses && controls[uses]), invert]), () => {
       const signal = drive(responses, {
         ...Object.assign({}, ...circuits.map((circuit) => circuit.waves(controls))),

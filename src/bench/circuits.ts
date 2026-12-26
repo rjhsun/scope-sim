@@ -7,6 +7,8 @@ import { between } from '../signals/time';
 import type { Push } from './button';
 import { OUTPUT_RESISTANCE, output, sync } from './generator';
 import type { Generator } from './generator';
+import { burst, lamp, radio, twoTones } from './mystery';
+import type { Mystery } from './mystery';
 import type { Unknowns } from './unknowns';
 
 export type Node =
@@ -20,6 +22,7 @@ export interface Controls {
   generator: Generator;
   pushes: readonly Push[];
   unknowns: Unknowns;
+  mystery: Mystery;
 }
 
 export interface Circuit {
@@ -39,7 +42,6 @@ export interface Circuit {
 const TERMINAL = 1 + 30e-6;
 const MCU = 1 + 13e-6;
 const CONVERTER = 1.004;
-const MYSTERY = 1 - 17e-6;
 
 /** An output with some resistance and nothing else around it. */
 const driver = (node: Node, ohms: number, wave: Wave | ((controls: Controls) => Wave), uses?: keyof Controls): Circuit => ({
@@ -129,15 +131,6 @@ const converter: Circuit = {
   waves: () => ({ bridge: pulses({ period: 1e-5 * CONVERTER, width: 4.2e-6 * CONVERTER, low: 0, high: 12, rise: 8e-9 }) }),
 };
 
-// ---------------------------------------------------------------- Mystery board
-
-/** Eight cycles of a sine, then silence. Straight pieces stay within 0.3 percent of the curve. */
-function toneBurst(): Wave {
-  const [freq, cycles, perCycle] = [16e3 / MYSTERY, 8, 40];
-  const points = Array.from({ length: cycles * perCycle + 1 }, (_, i): Point => [i / perCycle / freq, 1.2 * Math.sin((tau * (i % perCycle)) / perCycle)]);
-  return polyline(points, 2e-3 * MYSTERY);
-}
-
 // ---------------------------------------------------------------- Every node
 
 export const CIRCUITS: Record<Node, Circuit> = {
@@ -155,8 +148,8 @@ export const CIRCUITS: Record<Node, Circuit> = {
   rectifier: { ...driver('rectifier', 0.2, rectified()), supply: true },
   switch: converter,
   rail: converter,
-  mysteryA: driver('mysteryA', 50, ({ unknowns: { wave } }) => (wave ? output(wave) : sum(steady(0.6), triangle(0.7, MYSTERY / 3200)))),
-  mysteryB: driver('mysteryB', 50, ({ unknowns: { tones } }) => (tones ? sum(sine(1, tones.large), sine(10 ** (-tones.below / 20), tones.small)) : sum(sine(1, 20e3 / MYSTERY), sine(0.05, 26e3 / MYSTERY)))),
-  mysteryC: driver('mysteryC', 50, ({ unknowns: { fast } }) => (fast ? sine(1.5, fast) : pulses({ period: 4e-6 * MYSTERY, width: 0.48e-6 * MYSTERY, low: -0.4, high: 1.4, rise: 2e-8 }))),
-  mysteryD: driver('mysteryD', 50, toneBurst()),
+  mysteryA: driver('mysteryA', 50, ({ mystery, unknowns: { wave } }) => (wave ? output(wave) : radio(mystery.radio)), 'mystery'),
+  mysteryB: driver('mysteryB', 50, ({ mystery, unknowns: { tones } }) => twoTones(tones ?? mystery.tones), 'mystery'),
+  mysteryC: driver('mysteryC', 50, ({ mystery, unknowns: { fast } }) => (fast ? sine(1.5, fast) : lamp(mystery.lamp)), 'mystery'),
+  mysteryD: driver('mysteryD', 50, ({ mystery }) => burst(mystery.burst), 'mystery'),
 };

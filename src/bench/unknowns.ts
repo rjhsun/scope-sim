@@ -1,4 +1,5 @@
 import type { Generator } from './generator';
+import type { Tones } from './mystery';
 
 /** Values that a challenge hides in the boards. A board without them keeps its usual parts. */
 export interface Unknowns {
@@ -15,8 +16,8 @@ export interface Unknowns {
   bounce?: number;
   /** Width of the rare glitch, in seconds. */
   glitch?: number;
-  /** The two tones at point B. The small one is a number of decibels below the large one. */
-  tones?: { large: number; small: number; below: number };
+  /** The two tones at point B. */
+  tones?: Tones;
   /** Frequency of a sine at point C. */
   fast?: number;
 }

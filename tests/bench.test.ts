@@ -336,7 +336,7 @@ describe('with the scope', () => {
     }
   });
 
-  test.each([['Digital', 'd-clk', 'd-g1', 1e7], ['Digital', 'd-data', 'd-g3', 0], ['Digital', 'd-flag', 'd-g4', 1e6], ['Power', 'p-sw', 'p-g2', 1e5], ['Mystery', 'm-a', 'm-g1', 3200], ['Mystery', 'm-b', 'm-g2', 2e4], ['Mystery', 'm-c', 'm-g3', 2.5e5], ['Mystery', 'm-d', 'm-g4', 0]] as const)('Auto Scale finds %s %s', (board, tip, clip, freq) => {
+  test.each([['Digital', 'd-clk', 'd-g1', 1e7], ['Digital', 'd-data', 'd-g3', 0], ['Digital', 'd-flag', 'd-g4', 1e6], ['Power', 'p-sw', 'p-g2', 1e5], ['Mystery', 'm-a', 'm-g1', 5e4], ['Mystery', 'm-b', 'm-g2', 2e4], ['Mystery', 'm-c', 'm-g3', 150], ['Mystery', 'm-d', 'm-g4', 0]] as const)('Auto Scale finds %s %s', (board, tip, clip, freq) => {
     const { scope, tick } = run(benchWith(board, { tip, clip }), () => {});
     scope.press('scale');
     const scaled = settingsOf(tick(0).scaled);

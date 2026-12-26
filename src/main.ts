@@ -2,6 +2,7 @@ import './style.css';
 import './instrument.css';
 import { startBench } from './bench/bench';
 import type { Bench } from './bench/bench';
+import { drawMystery } from './bench/mystery';
 import { buildBench } from './panel/bench';
 import { buildChallenge } from './panel/challenge';
 import { $, refresh, toast, watch } from './panel/dom';
@@ -30,7 +31,9 @@ function startSettings(): Settings {
   return settings;
 }
 
-const bench = startBench();
+/** Every visit and every reset bring new mystery signals. */
+const freshBench = () => startBench(drawMystery(Math.random));
+const bench = freshBench();
 const state: PanelState = { settings: startSettings(), mode: 'run', selected: 0, menu: 0, fine: coarse(), levelShown: false, rate: 1e8 };
 
 // ---------------------------------------------------------------- Scope worker
@@ -119,9 +122,9 @@ function defaultSetup(): void {
 const benchView = buildBench(bench, changed);
 const coarseGenerator = buildGenerator(bench.generator, changed);
 /** Presses only count up, or an undo would press the button again. */
-function setBench({ generator, board, probes, shorted }: Omit<Bench, 'presses' | 'held' | 'unknowns'>): void {
+function setBench({ generator, board, probes, shorted, mystery }: Omit<Bench, 'presses' | 'held' | 'unknowns'>): void {
   Object.assign(bench.generator, generator);
-  Object.assign(bench, { board, probes, shorted });
+  Object.assign(bench, { board, probes, shorted, mystery });
   coarseGenerator();
   benchView.settle();
 }
@@ -145,7 +148,7 @@ const restartChallenge = buildChallenge({
 });
 function reset(): void {
   const saved: Setup = { ...snapshot(state), bench: structuredClone(bench) };
-  setBench(startBench());
+  setBench(freshBench());
   Object.assign(state, { settings: startSettings(), mode: 'run', selected: 0, fine: coarse() });
   openMenu(0);
   restartChallenge();

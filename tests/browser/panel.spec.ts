@@ -306,6 +306,26 @@ test('Reset asks first, and Undo takes it back', async ({ page }) => {
   await expect(question).toBeHidden();
 });
 
+test('Reset brings new mystery signals, and Undo brings back the old ones', async ({ page }) => {
+  await page.addInitScript(() => {
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, message: { change?: { bench: { mystery: unknown } } }) {
+      if (message.change) document.documentElement.dataset.mystery = JSON.stringify(message.change.bench.mystery);
+      send.call(this, message, {});
+    };
+  });
+  await page.reload();
+  const root = page.locator('html');
+  await expect(root).toHaveAttribute('data-mystery', /radio/);
+  const before = (await root.getAttribute('data-mystery'))!;
+  await press(key(page, 'Utility'));
+  await press(key(page, 'Utility Reset, Everything'));
+  await press(page.locator('#soft-labels button').first());
+  await expect(root).not.toHaveAttribute('data-mystery', before);
+  await press(page.locator('#undo button'));
+  await expect(root).toHaveAttribute('data-mystery', before);
+});
+
 test('Theme switches light and dark and stays after a reload', async ({ page }) => {
   const paint = () => page.evaluate(() => getComputedStyle(document.querySelector('#challenge')!).backgroundColor);
   const before = await paint();

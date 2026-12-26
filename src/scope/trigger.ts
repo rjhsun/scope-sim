@@ -171,12 +171,14 @@ export function findPulse(signal: Signal, from: Instant, span: number, pulse: Pu
   });
 }
 
-/** The lowest and highest value over one cycle of the slowest part. */
+/** The lowest and highest value over one cycle of the slowest part, or of the slowest beat between two sines. */
 export function extremes(signal: Signal, from: Instant): [low: number, high: number] {
   const parts = signal.sines.length + signal.runs.length;
   const looks = parts > 1 ? 6000 : Infinity;
   const walk = new Walk(signal, from);
-  const span = Math.max(0, ...gridsOf(signal).map(({ period }) => (Number.isFinite(period) ? period : 0)));
+  const tones = signal.sines.filter(({ ampl }) => ampl > 1e-9).map(({ freq }) => freq).sort((a, b) => a - b);
+  const beats = tones.slice(1).map((freq, i) => freq - tones[i]!).filter((gap) => gap > 0).map((gap) => 1 / gap);
+  const span = Math.max(0, ...beats, ...gridsOf(signal).map(({ period }) => (Number.isFinite(period) ? period : 0)));
   let low = valueAt(signal, from);
   let high = low;
   for (let i = 0, t = walk.next(); t <= span && Number.isFinite(t); i++, t = walk.next()) {

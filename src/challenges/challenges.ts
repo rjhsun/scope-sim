@@ -3,16 +3,17 @@ import type { Bench } from '../bench/bench';
 import type { BoardName } from '../bench/boards';
 import { BOUNCES } from '../bench/circuits';
 import { inputsFor } from '../bench/inputs';
+import { drawTones } from '../bench/mystery';
 import type { Unknowns } from '../bench/unknowns';
 import { si } from '../number';
+import { pick, spread } from '../random';
+import type { Random } from '../random';
 import { SHORTEST_HOLDOFF } from '../scope/settings';
 import type { Settings } from '../scope/settings';
 import { extremes } from '../scope/trigger';
 import { instant } from '../signals/time';
 import { FLAT } from './judge';
 import type { Field, Verdict } from './judge';
-
-export type Random = () => number;
 
 /** A challenge with its values drawn. */
 export interface Task {
@@ -31,10 +32,6 @@ export interface Challenge {
   board: BoardName;
   draw: (random: Random) => Task;
 }
-
-/** Spread evenly over decades and keep three digits. */
-const spread = (random: Random, low: number, high: number): number => Number((low * (high / low) ** random()).toPrecision(3));
-const pick = <T>(random: Random, options: readonly T[]): T => options[Math.floor(random() * options.length)]!;
 
 type Rest = Pick<Field, 'example' | 'advice'> & Partial<Field>;
 /** A field with a number. Allow 5 percent unless the display cannot resolve that much. */
@@ -192,8 +189,7 @@ export const CHALLENGES: readonly Challenge[] = [
     title: 'Find a hidden tone',
     board: 'Mystery',
     draw: (random) => {
-      const large = spread(random, 1.5e4, 2.5e4);
-      const tones = { large, small: spread(random, 1.2 * large, 1.9 * large), below: 20 + Math.round(random() * 140) / 10 };
+      const tones = drawTones(random);
       return {
         text: 'Point B carries a large tone and a small one. Find the small one.',
         unknowns: { tones },

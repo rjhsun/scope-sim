@@ -160,8 +160,19 @@ Sync gives the EXT input a purpose, such as a stable trigger for a noisy signal.
 |---|---|---|
 | Filter | Generator input, RC output, buffered output, 1 MΩ divider, ground | Gain, phase, rise time, probe loading |
 | Digital | 10 MHz clock, PWM, data burst, line with rare glitches, push button, ground | Trigger choice, holdoff, Single, fast edges |
-| Power | DC rail with ripple, switching node, rectifier output, ground | AC coupling, Line trigger, ringing |
+| Power | Rectified and filtered 12 V DC, switching node, 5 V rail with ripple, ground | AC coupling, Line trigger, ringing |
 | Mystery | Four unlabeled points, ground | Finding an unknown signal from nothing |
+
+An AC adapter, a bridge rectifier and a 2200 µF capacitor feed the Power board. The adapter gives 10 V AC, so no probe comes near the mains.
+
+The Mystery board draws new values on every visit and every Reset. Undo brings the old ones back.
+
+| Point | Signal | What to find |
+|---|---|---|
+| A | Carrier whose strength follows a slow tone | A blur that needs the trigger level or Stop, and two frequencies |
+| B | Large tone beside a small one | The small tone, with FFT |
+| C | Pulses of a steady rate and a changing width | One edge that stands still while the other moves |
+| D | Bursts of a sine with silence between them | A steady sine that turns out to be a burst |
 
 ### What goes wrong, and why
 

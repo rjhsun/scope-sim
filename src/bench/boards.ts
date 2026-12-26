@@ -29,8 +29,8 @@ export const BOARDS: Record<BoardName, readonly Point[]> = {
     ground('d-g1', 105, 104), ground('d-g2', 195, 104), ground('d-g3', 285, 104), ground('d-g4', 375, 104), ground('d-g5', 447, 104),
   ]),
   Power: on('Power', [
-    point('p-rect', 'Rectifier', 118, 50, 'rectifier'), point('p-sw', 'Switch', 262, 50, 'switch'), point('p-rail', '5 V rail', 418, 50, 'rail'),
-    ground('p-g1', 78, 104), ground('p-g2', 200, 104), ground('p-g3', 312, 104), ground('p-g4', 454, 104), ground('p-g5', 512, 50),
+    point('p-rect', '12 V DC', 184, 50, 'rectifier'), point('p-sw', 'Switch', 300, 50, 'switch'), point('p-rail', '5 V rail', 434, 50, 'rail'),
+    ground('p-g1', 102, 104), ground('p-g2', 184, 104), ground('p-g3', 300, 104), ground('p-g4', 434, 104), ground('p-g5', 512, 104),
   ]),
   Mystery: on('Mystery', [
     point('m-a', 'A', 127, 58, 'mysteryA'), point('m-b', 'B', 222, 58, 'mysteryB'), point('m-c', 'C', 317, 58, 'mysteryC'), point('m-d', 'D', 412, 58, 'mysteryD'),

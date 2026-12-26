@@ -3,6 +3,8 @@ import { pointAt } from './boards';
 import type { BoardName, Point } from './boards';
 import { CIRCUITS } from './circuits';
 import type { Generator } from './generator';
+import { USUAL } from './mystery';
+import type { Mystery } from './mystery';
 import type { Unknowns } from './unknowns';
 
 /** A probe and where its ends are. A null end touches nothing. */
@@ -34,10 +36,12 @@ export interface Bench {
   held: boolean;
   /** What a challenge hides in the boards. */
   unknowns: Unknowns;
+  /** The signals of the Mystery board. A challenge can hide its own there. */
+  mystery: Mystery;
 }
 
 /** Nothing is connected, and every trimmer starts slightly wrong. */
-export const startBench = (): Bench => ({
+export const startBench = (mystery = USUAL): Bench => ({
   generator: { shape: 'sine', freq: 1000, ampl: 2, offset: 0, duty: 0.2 },
   board: 'Filter',
   probes: [0.22, -0.18, 0.12, -0.25, 0.1].map((trim) => ({ ten: true, trim, tip: null, clip: null })),
@@ -45,6 +49,7 @@ export const startBench = (): Bench => ({
   presses: 0,
   held: false,
   unknowns: {},
+  mystery,
 });
 
 /** The ground cable makes the generator and the filter board one place. */
