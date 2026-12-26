@@ -1,0 +1,334 @@
+# ScopeSim plan
+
+An oscilloscope simulator for learning to acquire, display and measure an unknown signal. One static page with a front panel, a probe bench and a set of challenges. No server code.
+
+The guiding test for every feature is whether the same action would work, or fail, the same way in the lab.
+
+## Decisions
+
+| Topic | Choice |
+|---|---|
+| Panel | Keysight style. Scale and position knobs for every channel, softkeys under the screen. Original design with no brand names |
+| Probing | Drag tips and ground clips onto test points of virtual circuit boards |
+| Look | Realistic scope. Flat generator, boards, probes and cables. Use CSS and vector shapes only, so the page stays light |
+| Page bar | None. Help, Light/Dark and Reset Bench are keys on the scope |
+| Name | One printed line under the softkeys, with the bandwidth and sample rate |
+| Teaching | Free sandbox plus challenges with checked answers. No guided lessons |
+| Realism | Probe effects, aliasing, 100 MHz bandwidth and grounding faults |
+| Extras | FFT and pulse width trigger |
+| Sources | Fixed boards plus an adjustable function generator. No typed formulas |
+| Devices | Desktop and tablet, 1000 px wide and up. Mouse, touch and keyboard |
+| Layouts | A tall one and a wide one. The page picks the one with larger controls |
+| Tools | Node 24.22, pnpm, TypeScript, Vite, Vitest and Playwright, as in LTISysCalc |
+
+ScopeSim is a working title.
+
+## Left out
+
+- Logic analyzer and serial decoding
+- Zoom window, roll mode, XY display and adjustable persistence
+- Save, recall, USB, printing and networking
+- Triggers other than edge and pulse width
+- High resolution and segmented acquisition
+- Typed formulas and user drawn circuits
+- Phone layout
+
+A stopped record can still be rescaled and panned with the normal horizontal knobs. Single shot work depends on that.
+
+## The scope
+
+### Specifications
+
+| Item | Value |
+|---|---|
+| Inputs | 4 channels and EXT, all 1 MΩ with 15 pF |
+| Bandwidth | 100 MHz, about 3.5 ns rise time. 20 MHz limit per channel |
+| Sample rate | 1 GSa/s with one channel on, 500 MSa/s with two, 250 MSa/s with three or four |
+| Memory | 10k or 100k points per channel |
+| Vertical | 2 mV/div to 5 V/div at the input, 8 divisions, 8 bits |
+| Horizontal | 5 ns/div to 100 ms/div, 10 divisions |
+| Default setup | CH1 on, DC coupled, 1 V/div, 100 µs/div, Auto, rising edge on CH1 at 0 V, probe ratio 1x |
+
+The sample rate falls when the memory cannot fill the screen at full speed. The screen shows the actual rate, because that is the clue to aliasing.
+
+### Controls
+
+| Group | Controls |
+|---|---|
+| Vertical | Channel buttons 1 to 4, scale knobs, position knobs. Push scale for fine steps. Push position to center |
+| Channel menu | DC or AC coupling, 20 MHz limit, invert, probe ratio 1x or 10x |
+| Horizontal | Scale and position knobs. Push position to return the trigger to center |
+| Run control | Run/Stop, Single, Auto Scale, Default Setup |
+| Trigger | Level knob, Menu, Auto/Normal, Force. Push level for 50 percent |
+| Trigger menu | Edge or pulse width, source, slope or polarity, time limit, coupling, holdoff. EXT has its own 1x or 10x probe ratio |
+| Measure | Up to 4 readouts, added and cleared from softkeys. Delay and phase add a Source 2 |
+| Cursors | Two time and two voltage cursors on a channel or the math trace, with ΔX, 1/ΔX and ΔY. Each difference is the second cursor minus the first |
+| Math | One trace with add, subtract, multiply or FFT, plus scale and position. Sources work while their channels are off |
+| Acquire | Sample, peak detect or averaging over 4 to 256 sweeps, and memory depth |
+| Display | Trace and grid brightness |
+| Page keys | Help, Light/Dark and Reset Bench |
+| Entry | One knob that adjusts the highlighted softkey. Push to accept, to step to the next cursor or to switch the FFT center to fine steps |
+
+One key switches between Auto and Normal, and the active mode is lit. The screen shows the mode in the Trigger readout.
+
+Force works only while the scope runs. Run and Single both clear it. Line has no trigger level. EXT shows its level as a readout without a line, since its volts do not belong to a channel grid.
+
+Auto Scale, Default Setup and Reset Bench offer Undo for 8 seconds. Undo restores the scope settings, and only Reset Bench also restores the bench. Withdraw the offer after the next change that Undo would discard. Reset Bench returns both the bench and the scope to the starting setup. Auto Scale leaves the coupling alone, because choosing AC is part of measuring ripple.
+
+A menu with more than six settings uses its last softkey for the next page. A softkey list stays open until a choice, Escape or a press elsewhere. A cursor that is off the screen returns to the nearest edge when its softkey is pressed.
+
+Trigger sources are CH1 to CH4, EXT and Line. Trigger coupling is DC, low frequency reject or high frequency reject.
+
+### Measurements
+
+- **Voltage** peak to peak, maximum, minimum, amplitude, top, base, mean, DC RMS, AC RMS, overshoot
+- **Time** frequency, period, positive width, negative width, duty cycle, rise time, fall time
+- **Between channels** delay, phase. Name both channels in the readout. Both are positive when Source 2 comes later
+
+Compute every reading from the acquired samples, never from the source settings. Clipped, aliased or badly scaled traces must then give the wrong answers that a real scope gives. Show dashes when the screen holds too few edges. Mark a reading with a question mark when its trace runs off the screen.
+
+Time an edge only when its 10 and 90 percent points are both on the screen. Mark a rise or fall time with a less than sign when the sample spacing limits it. Show dashes for phase when the two signals are unrelated.
+
+Keep the sample rate and length with each record. A stopped trace then shows the rate it was captured at, and blank space beyond its ends.
+
+### FFT
+
+- Span, center, vertical scale and top level. Keep span and center in hertz, so a new time scale leaves them alone
+- A span that starts at 0 Hz keeps its start. Any other span keeps its center
+- Hann, flat top and rectangular windows
+- Vertical scale in dBV
+- Peak readout with the cursors
+
+### Turning knobs
+
+| Input | Turn | Push |
+|---|---|---|
+| Mouse | Scroll over the knob, drag up or right, or drag around it | Click |
+| Touch | Drag up or right, or around it | Tap |
+| Keyboard | Arrow keys | Enter |
+
+Each knob moves in detents. Scales follow a 1, 2, 5 sequence. A drag moves by distance alone. The wheel and keys speed up when used quickly. The trigger level stops 6 divisions from the center.
+
+## The bench
+
+### Probes
+
+Five identical passive probes connect to CH1 to CH4 and EXT. Each one has:
+
+- A tip and a ground clip that drag and snap onto test points
+- A 1x and 10x switch
+- A compensation trimmer that starts slightly wrong
+- A choice of long ground lead or short ground spring. The spring reaches only the small ground pad beside each test point
+
+The keyboard path is a menu on each tip and clip that lists the test points and lights up the one in focus. A touch on the probe switches opens a larger copy of them.
+
+The scope panel has a 1 kHz square wave terminal and a ground terminal for compensation.
+
+### Function generator
+
+- Sine, square, triangle and pulse
+- 1 Hz to 25 MHz, up to 10 V peak to peak, with offset and duty cycle
+- Output, Sync and ground as test points
+- Permanently wired to the input of the filter board
+
+Sync gives the EXT input a purpose, such as a stable trigger for a noisy signal.
+
+### Boards
+
+| Board | Test points | Teaches |
+|---|---|---|
+| Filter | Generator input, RC output, buffered output, 1 MΩ divider, ground | Gain, phase, rise time, probe loading |
+| Digital | 10 MHz clock, PWM, data burst, line with rare glitches, push button, ground | Trigger choice, holdoff, Single, fast edges |
+| Power | DC rail with ripple, switching node, rectifier output, ground | AC coupling, Line trigger, ringing |
+| Mystery | Four unlabeled points, ground | Finding an unknown signal from nothing |
+
+### What goes wrong, and why
+
+| Action | Result |
+|---|---|
+| Set a 10x switch with a 1x menu ratio | Voltage readings are 10 times too small |
+| Leave the trimmer off | Square waves overshoot or round off. Amplitudes at high frequency are wrong |
+| Use 1x on a fast signal | Bandwidth drops to about 6 MHz and the node carries more capacitance |
+| Probe the 1 MΩ divider | The probe pulls the voltage down, more so at 1x |
+| Leave the tip open | Small mains hum |
+| Leave every ground off | The board floats and hum rides on the signal |
+| Use the long ground lead on a fast edge | Ringing near 100 MHz. The short spring removes most of it |
+| Clip a ground lead to a live node | The node shorts to earth. The board shuts down and explains why. Press Reset to continue |
+
+All channel grounds join inside the scope and connect to earth. A single missing clip therefore still gives a trace when another clip or the generator grounds the board, but fast edges ring more.
+
+## Challenges
+
+Each challenge draws random values, so answers cannot be reused. Enter readings with SI prefixes, then press Check. Show the true value and one good setup after a correct answer or on request.
+
+1. Compensate a probe
+2. Identify an unknown waveform by shape, frequency, amplitude and offset
+3. Measure ripple on a DC rail
+4. Measure rise time
+5. Find the cutoff frequency and phase shift of a filter
+6. Stabilize a data burst and measure its bit time
+7. Catch one button press and measure how long it bounces
+8. Find a rare glitch and measure its width
+9. Find a small tone hidden beside a large one
+10. Find the true frequency of an aliased trace
+
+Allow 5 percent error by default, and widen it where the display cannot resolve that much. Explain recognizable errors. An answer that is off by exactly 10 should point to the probe ratio. An answer that matches the aliased frequency should point to the sample rate. An answer that matches the reading of an untrimmed probe should point to compensation. Work that out from the trimmer on the probe in use.
+
+## Layout
+
+```text
++------------------------------------------------------------------+
+| +------------------------+  Horizontal        Run control        |
+| |                        |  (scale) (pos)     [Run] [Single]     |
+| |                        |  Trigger           [Auto Scale]       |
+| |         screen         |  (level) [Menu] [Auto] [Force]        |
+| |                        |  [Meas] [Curs] [Math] [Acq]           |
+| |                        |  [Disp] [Help] [Light/Dark] [Reset]   |
+| |                        |  Vertical                    (entry)  |
+| +------------------------+  (O)   (O)   (O)   (O)                |
+|  [k1][k2][k3][k4][k5][k6]   [1]   [2]   [3]   [4]                |
+|  [comp] [gnd]               (o)   (o)   (o)   (o)                |
+|                              ◎     ◎     ◎     ◎     ◎ EXT        |
++------------------------------|-----|-----|-----|-----|-----------+
+| Generator   | Board  [Filter][Digital][Power][Mystery] | Challenge|
++------------------------------------------------------------------+
+```
+
+This is the tall layout, which fits 1024 by 768 without scrolling. The wide layout keeps the scope as it is. The board moves under the screen, the probes hang beside it, and the challenge and generator cards stack on the right. It fits 1280 by 660.
+
+Keep the scope screen dark in both page themes. Show a short notice when the controls would shrink below 85 percent.
+
+The top line of the screen holds the scale, coupling, probe ratio, bandwidth limit and invert setting of each channel. The line above the softkeys names the open menu. Label every readout with its channel number, so color is never the only cue. Keep a hidden text version of the screen for screen readers.
+
+Use the same channel color for the trace, knobs, button, probe and readouts.
+
+## Simulation
+
+### Signal path
+
+```text
+source → node loading → ground lead → probe → coupling and bandwidth → sampler → 8 bits → memory
+                                                        └→ trigger comparator
+```
+
+The trigger sees the analog signal, not the samples. It therefore stays correct when the display is aliased, as in the lab.
+
+Keep the trigger level and the samples in volts at the input. Apply the probe ratio only to labels and readings. A new ratio then rescales the level and leaves the shape of a stopped trace alone.
+
+### Method
+
+Describe every source as a sum of sines and piecewise linear waveforms. Treat everything between the source and the sampler as a linear circuit with a few poles. The response to each sine and each straight segment then has a closed form.
+
+Build each circuit from a list of parts. The solver finds the poles and compares the result with a direct solution from 0.1 Hz to 1 GHz. It reports a mismatch instead of drawing a wrong trace.
+
+This choice brings four benefits:
+
+- Any time scale works, with no fixed time step
+- Aliasing appears by itself, because samples are taken from the true waveform
+- Loading, compensation, bandwidth and ringing all share one mechanism
+- Tests can compare against textbook formulas
+
+Further rules:
+
+- Make repeating sources periodic, including long patterns for data and rare glitches. Solve their steady state directly so slow AC coupling needs no warmup.
+- Start one shot sources, such as the push button, from rest.
+- Precompute one cycle of nonlinear circuits, such as the rectifier, and treat it as piecewise linear.
+- Reduce time to a phase within the period before evaluating. Keep whole seconds apart from the fraction. This keeps picosecond precision after hours of running.
+- Seed the noise so tests repeat.
+- Jump straight to the new steady state when the generator or a probe changes. The settling transient is not simulated.
+
+### Circuit values
+
+| Part | Value |
+|---|---|
+| Generator outputs | 50 Ω |
+| 10x tip | 9 MΩ with 14 pF, behind 25 Ω that damps ringing |
+| 1x cable | 240 Ω and 95 pF |
+| AC coupling | 16 nF into 1 MΩ, so 10 Hz at 1x and 1 Hz at 10x |
+| Ground lead, spring | 170 nH, 15 nH |
+| Return through another probe | 2 µH and 100 Ω |
+| Return of a floating board | 50 kΩ with 1 nF, plus 0.4 V of hum |
+
+Give each channel its own full probe. Other probes on the same board count only as a load on their test points, so ringing in one ground lead does not reach another channel.
+
+### Trigger search
+
+Step through each waveform at a rate set by its own fastest feature, then refine each crossing. Limit the steps per frame. Time that the search does not cover becomes dead time, which a real scope also has.
+
+Apply hysteresis, holdoff and trigger coupling. Auto mode sweeps untriggered after a timeout. Normal mode keeps the last trace and shows that it is waiting.
+
+### Drawing
+
+Run acquisition, measurements and FFT in a web worker. Draw the screen on a 2D canvas. Use sin(x)/x interpolation when samples are sparse and minimum to maximum columns when they are dense. Overlay the sweeps captured in each frame so an unstable trigger looks unstable.
+
+Aim for at least 30 frames per second with four channels at 100k points. Reading the signals takes 2 to 104 ms for that many points. The slowest case is a 10 MHz clock on a slow time scale, so speed it up in step 9 if it shows.
+
+## Files
+
+| Path | Holds |
+|---|---|
+| `src/signals` | Sines, piecewise linear waveforms, patterns and noise |
+| `src/circuit` | Poles, steady state, probe, ground lead and front end models |
+| `src/bench` | Boards, generator and connections |
+| `src/scope` | Settings, acquisition, trigger, measurements, math, FFT and Auto Scale |
+| `src/scope/worker.ts` | Worker entry |
+| `src/panel` | Knobs, buttons, softkey menus and screen drawing |
+| `src/challenges` | Random values, checks and hints |
+| `src/main.ts` | The page |
+| `tests` | Unit tests, with browser tests in `tests/browser` |
+
+Keep `signals`, `circuit`, `scope` and `challenges` free of page code so unit tests can run them directly. Add no runtime dependencies. Reuse the color tokens and publishing workflow of LTISysCalc.
+
+## Build order
+
+| Step | Build | Done when |
+|---|---|---|
+| 1 | Clickable mockup of the panel and bench with a canned trace. Done | Layout, knob feel and probe dragging are approved |
+| 2 | Project setup, signals and circuit models. Done | Results match closed formulas and a brute force integration |
+| 3 | Acquisition, edge trigger, Auto, Normal and Single, screen drawing | A generator sine locks, stops and rescales correctly |
+| 4 | Vertical, horizontal, trigger and channel menus, Auto Scale, Default Setup | Every control in the first six rows of the controls table works, except the pulse width trigger |
+| 5 | Probes, grounding faults and all four boards | Every row of the fault table reproduces |
+| 6 | Measurements, cursors, acquisition modes and math | Readings match known signals within the expected resolution |
+| 7 | FFT and pulse width trigger | The hidden tone and the rare glitch can both be found |
+| 8 | Challenges and help | All ten can be solved from the front panel alone |
+| 9 | Touch, keyboard, speed and publishing | Browser tests pass in Chromium and WebKit |
+
+Step 1 comes first because the look and feel carry the most risk. It needs no build tools.
+
+## Key tests
+
+- A fast step reads a rise time near 3.5 ns, and near 17.5 ns with the 20 MHz limit
+- A sine at 100 MHz reads about 71 percent of its true amplitude
+- A sine just above the sample rate appears at the difference frequency
+- A compensated 10x probe has a flat response, and trimming it either way tilts the step
+- The trigger point stays at the marked position within one sample at every time scale
+- A 1 MΩ divider reads low by the amount that loading predicts
+- AC coupling removes the offset and droops slow square waves
+- Rise and fall times stay correct as the trace pans, turn to dashes when an edge is cut off, and are never negative
+- A new probe ratio scales the trigger level by the same factor and leaves a stopped trace unchanged on the screen
+- A challenge answer read through an untrimmed probe gets the compensation hint
+- Each challenge is solvable for 1000 random draws, using readings from the simulated scope
+
+## Tools
+
+| Tool | Status | Needed for | Cost and license |
+|---|---|---|---|
+| Node 24.22.3 | Installed | Steps 2 to 9 | Free, MIT |
+| pnpm 11.25.0 | Installed | Steps 2 to 9 | Free, MIT |
+| Playwright WebKit | Suggested | Safari and iPad checks in step 9 | Free, open source |
+| Git for Windows | Suggested | Commits from the command line | Free, GPL 2 |
+| ngspice | Optional | Independent check of the circuit models in step 2 | Free, mostly BSD |
+
+Fallbacks without the last three:
+
+- Chromium alone, with a manual check on an iPad
+- GitHub Desktop for commits
+- Brute force integration inside the unit tests
+
+No interface framework, chart library or knob library is worth adding. The panel is custom, and the sibling projects have none either.
+
+## Assumptions to confirm
+
+- Mains hum is 60 Hz.
+- The site publishes at `/scope-sim/` with an entry on the Resources page, like LTISysCalc.
+- Challenge progress is not saved between visits.
