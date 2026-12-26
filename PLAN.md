@@ -149,7 +149,8 @@ A new board sends its probes back to rest. Probes on the scope and generator ter
 - Sine, square, triangle and pulse
 - 1 Hz to 25 MHz, up to 10 V peak to peak, with offset and duty cycle
 - Output, Sync and ground as test points
-- Permanently wired to the input of the filter board
+- A red and a black banana cable to Input and GND 1 of the filter board. They stay in place and leave with that board
+- A floating output, like the isolated generators of Keysight, so a forgotten ground clip shows
 
 Sync gives the EXT input a purpose, such as a stable trigger for a noisy signal.
 
@@ -176,11 +177,11 @@ Sync gives the EXT input a purpose, such as a stable trigger for a noisy signal.
 | Clip to a signal point while another clip holds the board | The point reads 0 V. The rest of the board keeps working |
 | Clip to a live point as the only clip | The point becomes the reference. The board floats, so its own ground reads below 0 V |
 
-All channel grounds join inside the scope and connect to earth. A single missing clip therefore still gives a trace when another clip or the generator grounds the board. A clip on another instrument does not ground a board that has its own supply.
+All channel grounds join inside the scope and connect to earth. A single missing clip therefore still gives a clean trace when another clip grounds the board. A clip on another instrument does not ground a board that has its own supply.
 
 Every ground path counts as ideal. The length of a ground lead and its effect on fast edges go beyond the basics that this site teaches, so they are not simulated.
 
-The Filter board shares its ground with the generator, so it is earthed without a clip. Digital, Power and Mystery have isolated supplies. Only the points of the Power board can deliver enough current to shut a board down.
+The black cable joins the grounds of the Filter board and the generator, so a clip on either one grounds both. Neither has a ground without a clip. Digital, Power and Mystery have isolated supplies. Every board therefore shows a forgotten clip at once. Only the points of the Power board can deliver enough current to shut a board down.
 
 ## Challenges
 
@@ -223,7 +224,7 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 +------------------------------------------------------------------+
 ```
 
-This is the tall layout, which fits 1024 by 768 without scrolling. The wide layout keeps the scope as it is. The board moves under the screen with its four buttons in one row above it, the probes hang beside it, and the challenge and generator cards stack on the right. It fits 1280 by 675.
+This is the tall layout, which fits 1024 by 768 without scrolling. The wide layout keeps the scope as it is. The board moves under the screen with its four buttons in one row above it, the probes hang beside it, and the challenge and generator cards stack on the left. The bench then reads from the generator through the board and the probes to the inputs. It fits 1280 by 675.
 
 Keep the parts of the panel close to their size on a real scope, so nobody is surprised at the bench. The panel stands for 314 mm of width, like a Keysight DSOX1204G. The real sizes come from front photos of that scope and of a Rigol DHO804, to about 1 mm.
 

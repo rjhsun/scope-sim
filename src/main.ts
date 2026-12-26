@@ -167,16 +167,16 @@ function fit(): void {
   const [tall, wide] = [scaleFor(LAYOUTS.tall, clientWidth, clientHeight), scaleFor(LAYOUTS.wide, clientWidth, clientHeight)];
   const name = wide > tall * 1.06 ? 'wide' : 'tall';
   document.body.classList.toggle('small', Math.max(tall, wide) < 0.85);
-  const { w, h } = LAYOUTS[name];
+  const { w, h, out } = LAYOUTS[name];
   scale = scaleFor(LAYOUTS[name], box.width, box.height);
   setKnobScale(scale);
   $('stage').className = name;
-  $('bench').setAttribute('viewBox', `0 0 ${w} ${h}`);
-  Object.assign($('bench').style, { width: `${w}px`, height: `${h}px` });
+  $('bench').setAttribute('viewBox', `0 0 ${w - out} ${h}`);
+  Object.assign($('bench').style, { width: `${w - out}px`, height: `${h}px` });
   benchView.arrange(name);
   Object.assign($('stage').style, {
-    width: `${w}px`, height: `${h}px`,
-    transform: `translate(${(box.width - w * scale) / 2}px, ${(box.height - h * scale) / 2}px) scale(${scale})`,
+    width: `${w - out}px`, height: `${h}px`,
+    transform: `translate(${(box.width - w * scale) / 2 + out * scale}px, ${(box.height - h * scale) / 2}px) scale(${scale})`,
   });
   stale = true;
 }

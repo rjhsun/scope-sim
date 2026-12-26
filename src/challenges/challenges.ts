@@ -145,7 +145,7 @@ export const CHALLENGES: readonly Challenge[] = [
           field('Cutoff', 'Hz', cutoff, { example: '1.5k', room: 0.08 * cutoff, trimmed: ['f-in', 'f-rc'], advice: 'Check the cutoff. Compare the two readings at each frequency, because Input also changes a little.' }),
           field(`Phase at ${si(freq, 'Hz', 2)}`, '°', (Math.atan(freq / cutoff) * 180) / Math.PI, { example: '30', room: 3, trimmed: ['f-in', 'f-rc'], advice: 'Check the phase. Show two cycles of both channels.' }),
         ],
-        setup: 'CH1 on Input and CH2 on RC out, both at 10x and compensated. Set the generator to a sine. Measure AC RMS on both and phase from CH1 to CH2.',
+        setup: 'CH1 on Input and CH2 on RC out, clips on a GND, both at 10x and compensated. Set the generator to a sine. Measure AC RMS on both and phase from CH1 to CH2.',
       };
     },
   },

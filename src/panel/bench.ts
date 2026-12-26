@@ -42,6 +42,8 @@ export interface BenchView {
 /** Draw the board and the probes, and let hands move them. */
 export function buildBench(bench: Bench, changed: () => void): BenchView {
   let layout: LayoutName = 'tall';
+  /** The left and right edges of the page, from the left edge of the scope. */
+  const edges = () => { const { w, out } = LAYOUTS[layout]; return { left: -out, right: w - out }; };
   /** Where loose parts lie. Null leaves a tip at rest and a clip hanging beside its tip. */
   let loose: Record<Part, Spot | null>[] = [];
   const settle = () => { loose = bench.probes.map(() => ({ tip: null, clip: null })); };
@@ -79,7 +81,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     const art = bench.unknowns.capacitor ? ART[bench.board].replace('10 nF', '?') : ART[bench.board];
     const board = svg('g', { transform: `translate(${x} ${y})` }, `<rect class="pcb" width="${PCB.w[layout]}" height="${PCB.h}" rx="7"/>${art}`);
     if (bench.board === 'Digital') board.append(pushButton());
-    $('layer-board').replaceChildren(board);
+    $('layer-board').replaceChildren(board, ...(bench.board === 'Filter' ? [bananaCables()] : []));
     // Names and values lie above the probes, so cables and clips never hide them.
     const values = svg('g', { transform: `translate(${x} ${y})` });
     values.append(...board.querySelectorAll('.value'));
@@ -103,6 +105,16 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
       fault.querySelector('p')!.textContent = text[0]!.toUpperCase() + text.slice(1);
     }
     fault.hidden = !bench.shorted;
+  }
+
+  /** The banana cables that bring the signal and the ground of the generator to the filter board. */
+  function bananaCables(): SVGElement {
+    const [output, ground, input, below] = ['gen-out', 'gen-gnd', 'f-in', 'f-g1'].map((id) => spotOf(pointAt(id))) as [Spot, Spot, Spot, Spot];
+    const plug = ({ x, y }: Spot, angle: number) => `<rect x="8" y="-5" width="21" height="10" rx="3" transform="translate(${x} ${y}) rotate(${angle})"/>`;
+    const cable = (type: string, path: string, plugs: string) => `<g class="${type}"><path class="edge" d="${path}"/><path d="${path}"/>${plugs}</g>`;
+    return svg('g', {},
+      cable('banana red', `M${output.x} ${output.y - 26}C${output.x} ${input.y - 14} ${output.x + 40} ${input.y} ${output.x + 90} ${input.y}H${input.x - 26}`, plug(output, -90) + plug(input, 180))
+      + cable('banana', `M${ground.x + 26} ${ground.y}C${ground.x + 45} ${ground.y + 3} ${below.x - 45} ${below.y + 3} ${below.x - 26} ${below.y}`, plug(ground, 0) + plug(below, 180)));
   }
 
   function pushButton(): SVGElement {
@@ -162,7 +174,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     // Beside the board, probes lean far over. The clip then hangs below the probe to stay in view.
     const [x, y] = LAYOUTS[layout].pcb;
     const [dx, dy] = layout === 'wide' && tip.y > y && tip.x < x + PCB.w.wide ? [63, 20] : hang();
-    return { x: clamp(tip.x + dx, 10, LAYOUTS[layout].w - 10), y: tip.y + dy };
+    return { x: clamp(tip.x + dx, edges().left + 10, edges().right - 10), y: tip.y + dy };
   }
 
   /** Put a tip or a clip on a point, or lay it down. */
@@ -239,7 +251,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     let near: Point | null = null;
     const onStage = (event: PointerEvent): Spot => {
       const box = $('stage').getBoundingClientRect();
-      const scale = box.width / LAYOUTS[layout].w;
+      const scale = box.width / edges().right;
       return { x: (event.clientX - box.left) / scale, y: (event.clientY - box.top) / scale };
     };
     handle.addEventListener('pointerdown', (event) => {
@@ -258,8 +270,9 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
       const spot = onStage(event);
       if (!grip.moved && Math.hypot(spot.x - grip.start.x, spot.y - grip.start.y) < 4) return;
       grip.moved = true;
-      const { w, h } = LAYOUTS[layout];
-      const at = { x: clamp(spot.x + grip.dx, 4, w - 4), y: clamp(spot.y + grip.dy, 4, h - 6) };
+      const { h } = LAYOUTS[layout];
+      const { left, right } = edges();
+      const at = { x: clamp(spot.x + grip.dx, left + 4, right - 4), y: clamp(spot.y + grip.dy, 4, h - 6) };
       const [close] = points().map((point) => {
         const { x, y } = spotOf(point);
         return { point, gap: Math.hypot(x - at.x, y - at.y) };

@@ -47,10 +47,10 @@ export const startBench = (): Bench => ({
   unknowns: {},
 });
 
-/** The generator cable makes the generator and the filter board one place. */
+/** The ground cable makes the generator and the filter board one place. */
 const placeOf = ({ place }: Point) => (place === 'Generator' ? 'Filter' : place);
-/** The scope and the generator connect to earth by themselves. Other boards need a clip. */
-const hasEarth = (place: string) => place === 'Scope' || place === 'Filter';
+/** Only the scope connects to earth by itself. The output of the generator floats, so it needs a clip like every board. */
+const hasEarth = (place: string) => place === 'Scope';
 
 type Touch = Point['node'];
 

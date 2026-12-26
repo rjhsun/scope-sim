@@ -22,7 +22,7 @@ const on = (place: Point['place'], entries: Entry[]): Point[] => entries.map((en
 export const BOARDS: Record<BoardName, readonly Point[]> = {
   Filter: on('Filter', [
     point('f-in', 'Input', 48, 50, 'input'), point('f-rc', 'RC out', 168, 50, 'rc'), point('f-buf', 'Buffer out', 330, 50, 'buffer'), point('f-div', 'Divider', 416, 50, 'divider'),
-    ground('f-g1', 100, 104), ground('f-g2', 290, 104), ground('f-g3', 381, 104), ground('f-g4', 512, 34), ground('f-g5', 512, 104),
+    ground('f-g1', 48, 104), ground('f-g2', 168, 104), ground('f-g3', 330, 104), ground('f-g4', 512, 34), ground('f-g5', 512, 104),
   ]),
   Digital: on('Digital', [
     point('d-clk', 'Clock', 150, 58, 'clock'), point('d-pwm', 'PWM', 240, 58, 'pwm'), point('d-data', 'Data', 330, 58, 'data'), point('d-flag', 'Ready', 420, 58, 'ready'), point('d-btn', 'Button', 466, 58, 'button'),

@@ -19,7 +19,7 @@ const inductor = (x: number, y: number, name: string): string => `${symbol(`M${x
 export const BUTTON = { x: 512, y: 100 };
 
 export const ART: Record<BoardName, string> = {
-  Filter: `${wire('M0 50H452')}${words(6, 66, 'Gen', 'left')}${resistor(108, 50, '1.6 kΩ')}${capacitor(212, 50, '10 nF')}
+  Filter: `${wire('M48 50H452')}${resistor(108, 50, '1.6 kΩ')}${capacitor(212, 50, '10 nF')}
     <path class="part" d="M252 28v44l40-22z"/>${words(266, 54, '2x')}
     ${resistor(373, 50, '1 MΩ')}${hangingResistor(452, 50, '1 MΩ')}`,
   Digital: `${wire('M80 34H150V58M80 28H240V58M80 22H330V58M80 16H420V58M466 58H512V84')}${block(18, 8, 62, 58, 'MCU')}${words(BUTTON.x, BUTTON.y + 33, 'Press')}`,

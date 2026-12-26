@@ -197,6 +197,11 @@
 .lead, .lead-edge { fill: none; stroke: light-dark(#16191d, #d3d9e0); stroke-width: 2.500; stroke-linecap: round; stroke-linejoin: round; }
 /* A light edge in the light theme and a dark one in the dark theme keep leads clear on any background. */
 .lead-edge { stroke: light-dark(#eef2f5, #14171b); stroke-width: 5.500; }
+.banana { --lead: #1d2126; }
+.banana.red { --lead: #c43b3f; }
+.banana path { fill: none; stroke: var(--lead); stroke-width: 4; stroke-linecap: round; }
+.banana .edge { stroke: light-dark(#eef2f5, #8b94a0); stroke-width: 6; }
+.banana rect { fill: var(--lead); stroke: light-dark(#e6ebf0, #aeb7c2); }
 .grab { pointer-events: auto; cursor: grab; }
 .grab:active { cursor: grabbing; }
 .grab .hit { fill: transparent; }
@@ -228,9 +233,9 @@
 .pair button:first-of-type, .pair .knob { margin-left: auto; } .pair button { flex: 0 0 70px; }
 .pair button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--page); font-weight: 600; }
 
-/* Wide layout. The bench cards stack beside the scope, and the probes hang beside the board. */
-.wide #challenge { left: 1014px; top: 0; width: 250px; height: 370px; }
-.wide #generator { left: 1014px; top: 376px; width: 250px; height: 286px; }
+/* Wide layout. The bench cards stack left of the scope, and the probes hang beside the board. */
+.wide #challenge { left: -256px; top: 0; width: 250px; height: 370px; }
+.wide #generator { left: -256px; top: 376px; width: 250px; height: 286px; }
 .wide #mat { left: 0; width: 1008px; height: 186px; }
 .wide #tags { left: 434px; }
 .wide #tabs { width: 420px; grid-template-columns: repeat(4, 1fr); }

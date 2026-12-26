@@ -16,11 +16,13 @@ test('starts with nothing connected', async ({ page }) => {
 
 test('fits the window, and every challenge fits its card', async ({ page }) => {
   const { width, height } = page.viewportSize()!;
-  const stage = (await page.locator('#stage').boundingBox())!;
-  expect(stage.x).toBeGreaterThanOrEqual(0);
-  expect(stage.y).toBeGreaterThanOrEqual(0);
-  expect(stage.x + stage.width).toBeLessThanOrEqual(width);
-  expect(stage.y + stage.height).toBeLessThanOrEqual(height);
+  for (const part of ['#stage', '#challenge', '#generator', '#mat']) {
+    const box = (await page.locator(part).boundingBox())!;
+    expect(box.x, part).toBeGreaterThanOrEqual(0);
+    expect(box.y, part).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, part).toBeLessThanOrEqual(width);
+    expect(box.y + box.height, part).toBeLessThanOrEqual(height);
+  }
   expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([width, height]);
 
   const card = page.locator('#challenge');
@@ -113,6 +115,17 @@ test('a dragged tip reads its new point', async ({ page }) => {
   await press(key(page, 'Auto Scale'));
   await expect.poll(() => peakToPeak(page)).toBeGreaterThan(3.4);
   expect(await peakToPeak(page)).toBeLessThan(4.8);
+});
+
+test('the generator cables come with the filter board, and its terminals take a probe', async ({ page }) => {
+  const cables = page.locator('.banana');
+  await expect(cables).toHaveCount(2);
+  await drag(page, await end(page, 'Probe 1 tip'), await center(page.locator('#tp-gen-out')));
+  await expect(hand(page, 'Probe 1 tip')).toHaveAttribute('aria-label', 'Probe 1 tip, Generator Output');
+  await drag(page, await end(page, 'Probe 1 ground clip'), await center(page.locator('#tp-gen-gnd')));
+  await expect(hand(page, 'Probe 1 ground clip')).toHaveAttribute('aria-label', 'Probe 1 ground clip, Generator GND');
+  await press(page.locator('#tabs').getByRole('button', { name: 'Digital' }));
+  await expect(cables).toHaveCount(0);
 });
 
 test('a press on a tip lists the points', async ({ page }) => {

@@ -43,8 +43,8 @@ describe('ground', () => {
     expect(groundOf(benchWith('Digital', { tip: 'd-clk' }, { clip: 'd-g3' }), 0)).toBe('wired');
     // A clip on the generator does nothing for a board that has its own supply.
     expect(groundOf(benchWith('Digital', { tip: 'd-clk', clip: 'gen-gnd' }), 0)).toBe('floating');
-    // The generator cable grounds the filter board.
-    expect(groundOf(benchWith('Filter', { tip: 'f-rc' }), 0)).toBe('wired');
+    // The generator floats with the filter board, so a clip on either one grounds both.
+    expect(groundOf(benchWith('Filter', { tip: 'f-rc' }), 0)).toBe('floating');
     expect(groundOf(benchWith('Filter', { tip: 'f-rc', clip: 'gen-gnd' }), 0)).toBe('wired');
     expect(groundOf(benchWith('Power', { tip: 'comp', clip: 'comp-gnd' }), 0)).toBe('wired');
   });
@@ -163,6 +163,17 @@ describe('what goes wrong', () => {
     // Even a tip on the ground of the board sees it.
     expect(height(benchWith('Digital', { tip: 'd-g1' }))).toBeGreaterThan(0.6);
     expect(height(benchWith('Digital', { tip: 'd-g1', clip: 'd-g2' }))).toBeLessThan(1e-6);
+  });
+
+  test('the filter board and the generator float together until a clip grounds either one', () => {
+    for (const tip of ['f-in', 'gen-out']) {
+      const alone = height(benchWith('Filter', { tip }));
+      for (const clip of ['f-g1', 'gen-gnd']) {
+        const held = height(benchWith('Filter', { tip, clip }));
+        expect(held).toBeCloseTo(2, 1);
+        expect(alone - held).toBeGreaterThan(0.6);
+      }
+    }
   });
 
   test('every ground clip gives the same clean edges, and so does the clip of another probe', () => {
