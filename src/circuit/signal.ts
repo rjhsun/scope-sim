@@ -111,6 +111,18 @@ export function join(...signals: Signal[]): Signal {
   };
 }
 
+/** A signal upside down. */
+export function inverted({ offset, sines, runs }: Signal): Signal {
+  const flip = (values: Float64Array) => values.map((value) => -value);
+  return {
+    offset: -offset,
+    sines: sines.map((each) => ({ ...each, phase: each.phase + Math.PI })),
+    runs: runs.map((each) => ({
+      ...each, rest: -each.rest, base: flip(each.base), rate: flip(each.rate), startRe: flip(each.startRe), startIm: flip(each.startIm),
+    })),
+  };
+}
+
 /** Add up what every source of a circuit contributes. */
 export function drive(responses: Map<string, Response>, waves: Record<string, Wave>): Signal {
   return join(...Object.entries(waves).map(([name, wave]) => {

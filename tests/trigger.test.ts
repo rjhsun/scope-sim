@@ -51,6 +51,12 @@ describe('edge search', () => {
     expect(findEdge(signal, instant(0.1999), 0.01, edge, 1000, primed)).toBeCloseTo(1e-4, 9);
   });
 
+  test('extremes of a slow signal with a fast one on top', () => {
+    const [low, high] = extremes(plain(sum(sine(2, 60), sine(0.5, 1e6), pulses({ period: 1e-7, width: 5e-8, low: 0, high: 1, rise: 2e-9 }))), instant(3));
+    expect(low).toBeCloseTo(-2.5, 6);
+    expect(high).toBeCloseTo(3.5, 6);
+  });
+
   test('extremes and periods', () => {
     const [low, high] = extremes(plain(sum(steady(2), triangle(0.7, 1e-4))), instant(5));
     expect([low, high]).toEqual([expect.closeTo(1.3, 6), expect.closeTo(2.7, 6)]);

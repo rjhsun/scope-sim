@@ -1,0 +1,26 @@
+import type { Mode } from '../scope/scope';
+import type { Settings } from '../scope/settings';
+
+/** A channel number from 0 to 3, or a named menu. */
+export type Menu = number | 'trigger';
+export const menuName = (menu: Menu): string => (menu === 'trigger' ? 'Trigger' : `Channel ${menu + 1}`);
+
+/** What an undo brings back. */
+export interface Setup {
+  settings: Settings;
+  mode: Mode;
+  /** The channel on top. */
+  selected: number;
+  menu: Menu;
+  /** Which scale knobs take fine steps. */
+  fine: { time: boolean; channels: boolean[] };
+}
+
+/** What the panel shows. The scope gets only the settings. */
+export interface PanelState extends Setup {
+  levelShown: boolean;
+}
+
+export const coarse = (): Setup['fine'] => ({ time: false, channels: [false, false, false, false] });
+
+export const snapshot = ({ settings, mode, selected, menu, fine }: PanelState): Setup => structuredClone({ settings, mode, selected, menu, fine });

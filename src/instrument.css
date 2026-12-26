@@ -33,7 +33,7 @@
 }
 .soft-labels button b { display: block; font-size: 13px; font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; }
 .soft-labels button.active { background: linear-gradient(#2f68c4, #1d4488); }
-.soft-labels .none { background: #14171b; border-radius: 3px; }
+.soft-labels .none { background: #14171b; border-radius: 3px; cursor: default; }
 .soft-keys { position: absolute; left: 23px; top: 377px; width: 500px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
 .soft-keys .key { height: 19px; margin: 0 17px; border-radius: 9px; }
 /* The touch area fills the space around each key. */
@@ -216,7 +216,6 @@
 
 /* Parts that wait for a later step */
 .key:disabled { cursor: default; opacity: .45; filter: none; transform: none; }
-.knob.idle { cursor: default; opacity: .45; }
 #challenge h2, #mat h2 { font-size: 14px; font-weight: 600; line-height: 20px; }
 #mat { padding: 9px 14px; font-size: 13px; line-height: 1.4; }
 #mat dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0; }

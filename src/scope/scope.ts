@@ -3,6 +3,8 @@ import { PARTS } from '../circuit/probe';
 import { clamp } from '../number';
 import { between, later } from '../signals/time';
 import type { Instant } from '../signals/time';
+import { autoScale } from './autoscale';
+import { couple } from './coupling';
 import { view } from './record';
 import type { Record, Trace } from './record';
 import { DIVISIONS, sampleRate } from './settings';
@@ -13,7 +15,11 @@ import type { Primed } from './trigger';
 /** What reaches CH1 to CH4 and EXT, in volts at the input. */
 export type Inputs = readonly Signal[];
 export type Mode = 'run' | 'single' | 'stop';
-export type Command = 'run' | 'stop' | 'single' | 'force' | 'middle';
+/**
+ * middle asks for the 50 percent level. scale is Auto Scale. reset starts over after a Default Setup.
+ * restore brings back the picture from before the last scale or reset.
+ */
+export type Command = 'run' | 'stop' | 'single' | 'force' | 'middle' | 'scale' | 'reset' | 'restore';
 export type State = 'Stop' | 'Wait' | 'Auto' | 'Trig’d';
 
 export interface Frame {
@@ -27,6 +33,8 @@ export interface Frame {
   sweeps: number;
   /** The middle of the trigger signal, after the command that asks for it. */
   middle?: number;
+  /** The settings that Auto Scale found, or null when it found no signal. */
+  scaled?: Settings | null;
 }
 
 /** Hysteresis of the trigger, in divisions for a channel and in volts for EXT. */
@@ -55,6 +63,8 @@ export class Scope {
   private fresh = true;
   private count = 0;
   private middle: number | undefined;
+  private scaled: Settings | null | undefined;
+  private kept: { mode: Mode; shown: Record[] } | null = null;
 
   constructor(private settings: Settings, private inputs: Inputs, private now: Instant) {
     this.cursor = this.waitingSince = now;
@@ -75,15 +85,37 @@ export class Scope {
     else if (command === 'middle') {
       const [low, high] = extremes(this.source(), this.now);
       this.middle = (low + high) / 2;
+    } else if (command === 'scale') {
+      this.scaled = autoScale(this.settings, this.inputs, this.now);
+      if (!this.scaled) return;
+      this.keep();
+      this.settings = this.scaled;
+      this.enter('run');
+    } else if (command === 'reset') {
+      this.keep();
+      this.shown = [];
+      this.enter('run');
+    } else if (command === 'restore') {
+      if (!this.kept) return;
+      this.shown = this.kept.shown;
+      this.enter(this.kept.mode);
     } else {
-      this.mode = command;
-      this.forced = false;
-      this.fresh = true;
-      if (command === 'stop') this.shown = this.shown.slice(-1);
-      else this.arm();
       // Single shows nothing until its event arrives.
       if (command === 'single') this.shown = [];
+      if (command === 'stop') this.shown = this.shown.slice(-1);
+      this.enter(command);
     }
+  }
+
+  private keep(): void {
+    this.kept = { mode: this.mode, shown: this.shown };
+  }
+
+  private enter(mode: Mode): void {
+    this.mode = mode;
+    this.forced = false;
+    this.fresh = true;
+    if (mode !== 'stop') this.arm();
   }
 
   /** Move the clock forward and describe the screen. */
@@ -100,14 +132,16 @@ export class Scope {
         channel.on && record.inputs[i] ? view(record, i, settings, channel) ?? [] : []))) : null,
       sweeps: this.shown.length,
       ...(this.middle === undefined ? {} : { middle: this.middle }),
+      ...(this.scaled === undefined ? {} : { scaled: this.scaled }),
     };
     this.fresh = false;
-    this.middle = undefined;
+    this.middle = this.scaled = undefined;
     return frame;
   }
 
   private source(): Signal {
-    return this.settings.trigger.source === 5 ? LINE : this.inputs[this.settings.trigger.source]!;
+    const { source, coupling } = this.settings.trigger;
+    return source === 5 ? LINE : couple(this.inputs[source]!, coupling);
   }
 
   /** The record reaches equally far to both sides of the screen center. */
@@ -202,7 +236,7 @@ export class Scope {
       step,
       count: this.settings.memory,
       seed: this.count,
-      inputs: this.settings.channels.map(({ on, scale, pos }, i) => (on ? { signal: this.inputs[i]!, scale, pos } : null)),
+      inputs: this.settings.channels.map(({ on, scale, pos, invert }, i) => (on ? { signal: this.inputs[i]!, scale, pos, invert } : null)),
     };
   }
 
@@ -224,9 +258,10 @@ export class Scope {
   private state(): State {
     if (this.mode === 'stop') return 'Stop';
     if (this.mode === 'single') return 'Wait';
-    const recent = this.lastEdge && between(this.lastEdge, this.now) < Math.max(0.3, 2.5 * DIVISIONS.across * this.settings.tdiv);
+    const { tdiv, trigger } = this.settings;
+    const recent = this.lastEdge && between(this.lastEdge, this.now) < Math.max(0.3, 2.5 * DIVISIONS.across * tdiv) + trigger.holdoff;
     if (recent && this.shown.at(-1)?.triggered !== false) return 'Trig’d';
-    return this.settings.trigger.mode === 'Auto' ? 'Auto' : 'Wait';
+    return trigger.mode === 'Auto' ? 'Auto' : 'Wait';
   }
 
   /** Repeatable random numbers from 0 to 1. */

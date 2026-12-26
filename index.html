@@ -17,7 +17,9 @@
           <canvas id="screen" role="img" aria-label="Oscilloscope screen" aria-describedby="screen-text"></canvas>
           <p class="screen-reader" id="screen-text"></p>
           <div class="toast" id="toast" role="status" hidden></div>
+          <div class="toast" id="undo" role="status" hidden><span></span><button type="button">Undo</button></div>
           <div class="soft-labels" id="soft-labels"></div>
+          <div class="pop" id="pop" hidden></div>
         </div>
         <div class="soft-keys" id="soft-keys"></div>
         <h1 class="plate"><span aria-hidden="true">SCOPESIM</span><span class="screen-reader">ScopeSim</span> <small>100 MHz &nbsp; 1 GSa/s</small></h1>
@@ -34,10 +36,11 @@
       <section class="card" id="challenge" aria-label="Try it">
         <h2>Try it</h2>
         <ol>
-          <li>Turn the time and volts knobs.</li>
-          <li>Turn Level above the sine. Compare Auto and Normal.</li>
-          <li>Press channel 2 to see the sync output.</li>
-          <li>Press Run / Stop. Then zoom in and pan.</li>
+          <li>Press Default Setup, then Auto Scale.</li>
+          <li>Set the channel menus to 10x probes. Compare the readouts with the generator.</li>
+          <li>Add an offset. Compare DC and AC coupling.</li>
+          <li>Trigger on CH2. Try each slope.</li>
+          <li>Turn Level above the signal. Compare Auto and Normal.</li>
         </ol>
       </section>
 

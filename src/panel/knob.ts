@@ -19,6 +19,8 @@ export interface KnobOptions {
   travel?: number;
   /** A knob for small steps, which speeds up when turned quickly. */
   quick?: boolean;
+  /** Whether the knob steps through a list now, which needs a longer turn for each step. */
+  list?: () => boolean;
   turn: (steps: number) => void;
   push?: () => void;
   text: () => string;
@@ -42,10 +44,11 @@ let scale = 1;
 export const setKnobScale = (value: number): void => { scale = value; };
 
 /** Clockwise is up, right, around to the right, scroll up and arrow up. A press without a turn is a push. */
-export function knob({ name, size, color, caption, marks, travel = 16, quick = false, turn, push, text, fine }: KnobOptions): HTMLElement {
+export function knob({ name, size, color, caption, marks, travel = 16, quick = false, list, turn, push, text, fine }: KnobOptions): HTMLElement {
   const cap = el('i');
   const dial = el('div', { className: 'knob', tabIndex: 0, title: name, role: 'spinbutton', 'aria-label': name, style: `width:${size}px;height:${size}px;${color ? `--ring:${color}` : ''}` }, cap);
-  const notch = quick ? 9 : 20;
+  /** Degrees and drag distance for one step. */
+  const pace = () => (list ? (list() ? { notch: 24, reach: 14 } : { notch: 9, reach: 2 }) : { notch: quick ? 9 : 20, reach: travel });
   let angle = 0;
   let last = 0;
   /** The wheel and keys speed up when used quickly. A drag always moves by distance. */
@@ -54,7 +57,7 @@ export function knob({ name, size, color, caption, marks, travel = 16, quick = f
     const gap = time - last;
     last = time;
     turn(direction * (quick && !dragged ? (gap < 45 ? 4 : gap < 110 ? 2 : 1) : 1));
-    angle += direction * notch;
+    angle += direction * pace().notch;
     cap.style.transform = `rotate(${angle}deg)`;
     refresh();
   };
@@ -89,7 +92,8 @@ export function knob({ name, size, color, caption, marks, travel = 16, quick = f
     }
     if (Math.abs(grip.bend) > 60 && Math.abs(grip.sweep) > 45 && Math.sign(grip.bend) === Math.sign(grip.sweep)) grip.circular = true;
     const way = (x - grip.x - (y - grip.y)) / scale;
-    const goal = grip.circular ? grip.sweep / notch : way / travel;
+    const { notch, reach } = pace();
+    const goal = grip.circular ? grip.sweep / notch : way / reach;
     while (Math.abs(goal - grip.done) >= 1) {
       const direction = Math.sign(goal - grip.done);
       grip.done += direction;

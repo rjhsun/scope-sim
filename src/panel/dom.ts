@@ -27,11 +27,13 @@ export function key(label: string, press: () => void, props: Record<string, unkn
   return made;
 }
 
+/** How long a message stays. */
+export const MESSAGE_TIME = 1500;
 let toastTimer = 0;
 /** Show a short message on the screen of the scope. */
-export function toast(message: string, done?: () => void): void {
+export function toast(message: string): void {
   $('toast').textContent = message;
   $('toast').hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => { $('toast').hidden = true; done?.(); }, 1500);
+  toastTimer = window.setTimeout(() => { $('toast').hidden = true; }, MESSAGE_TIME);
 }

@@ -1,40 +1,25 @@
 import { clamp, si, step125 } from '../number';
-import type { Command, Mode } from '../scope/scope';
+import type { Command } from '../scope/scope';
 import { LIMITS } from '../scope/settings';
-import type { Settings } from '../scope/settings';
 import { $, el, key, toast, watch } from './dom';
 import { knob } from './knob';
-import { COLORS, SOURCES, shownLevel, shownVolts } from './screen';
-
-/** What the panel shows and does not send to the scope. */
-export interface PanelState {
-  settings: Settings;
-  mode: Mode;
-  selected: number;
-  levelShown: boolean;
-  fine: { time: boolean; channels: boolean[] };
-}
+import { shownLevel, turnLevel } from './level';
+import { COLORS, SOURCES, shownVolts } from './screen';
+import type { Menu, PanelState } from './state';
 
 export interface PanelActions {
   changed: () => void;
   press: (command: Command) => void;
+  open: (menu: Menu) => void;
+  autoScale: () => void;
+  defaultSetup: () => void;
   theme: () => void;
-}
-
-/** Keep the level within 6 divisions of the center, and move it. */
-export function setLevel(state: PanelState, level: number): void {
-  const { trigger, channels } = state.settings;
-  const source = channels[trigger.source];
-  if (!source) return;
-  trigger.level = clamp(level, (-LIMITS.level - source.pos) * source.scale, (LIMITS.level - source.pos) * source.scale);
-  state.levelShown = true;
-  toast(`Trigger level ${si(shownLevel(state.settings), 'V')}`, () => { state.levelShown = false; });
 }
 
 /** Keys that wait for a later step of the plan. */
 const later = (label: string, step: number) => key(label, () => {}, { disabled: true, title: `Arrives in step ${step}`, ariaLabel: `${label}, arrives in step ${step}` });
 
-export function buildPanel(state: PanelState, { changed, press, theme }: PanelActions): void {
+export function buildPanel(state: PanelState, { changed, press, open, autoScale, defaultSetup, theme }: PanelActions): void {
   const settings = () => state.settings;
 
   // Horizontal
@@ -61,25 +46,21 @@ export function buildPanel(state: PanelState, { changed, press, theme }: PanelAc
     run.style.setProperty('--lamp', state.mode === 'run' ? '#6fe58a' : '#ff8b80');
     single.classList.toggle('lit', state.mode === 'single');
   });
-  $('g-run').append(run, single, later('Auto Scale', 4), later('Default Setup', 4));
+  $('g-run').append(run, single, key('Auto Scale', autoScale), key('Default Setup', defaultSetup));
 
   // Tools
   for (const [label, step] of [['Measure', 6], ['Cursors', 6], ['Math', 6], ['Acquire', 6], ['Display', 6], ['Help', 8]] as const) $('g-tools').append(later(label, step));
   $('g-tools').append(key('Light/Dark', theme), later('Reset Bench', 5));
-  $('g-entry').append(el('div', { className: 'knob idle', style: 'width:46px;height:46px;--ring:#7fb0ff', title: 'Arrives in step 4' }, el('i')));
-  for (let i = 0; i < 6; i++) {
-    $('soft-labels').append(el('span', { className: 'none' }));
-    $('soft-keys').append(key('', () => {}, { disabled: true, ariaLabel: `Softkey ${i + 1}, arrives in step 4` }));
-  }
 
   // Vertical
   for (let i = 0; i < 4; i++) {
     const channel = () => settings().channels[i]!;
     const name = `CH${i + 1}`;
     const button = key(String(i + 1), () => {
-      // The first press brings a channel to the front, and the next one turns it off.
-      channel().on = !(channel().on && state.selected === i);
+      // The first press opens the menu of a channel, and the next one turns the channel off.
+      channel().on = !(channel().on && state.menu === i);
       state.selected = i;
+      open(i);
       changed();
     }, { ariaLabel: `Channel ${i + 1}` });
     button.style.setProperty('--lamp', COLORS[i]!);
@@ -110,6 +91,8 @@ export function buildPanel(state: PanelState, { changed, press, theme }: PanelAc
   }
 
   // Trigger
+  const menu = key('Menu', () => open('trigger'), { title: 'Trigger menu' });
+  watch(() => { menu.classList.toggle('lit', state.menu === 'trigger'); });
   const modes = (['Auto', 'Normal'] as const).map((name) => el('span', {}, name));
   const mode = key('', () => {
     const { trigger } = settings();
@@ -126,13 +109,9 @@ export function buildPanel(state: PanelState, { changed, press, theme }: PanelAc
   $('g-trigger').append(knob({
     name: 'Trigger level', size: 38, travel: 2, quick: true, caption: 'Level', color: '#ffb25e',
     text: () => `${si(shownLevel(settings()), 'V')} on ${SOURCES[settings().trigger.source]}`,
-    turn: (n) => {
-      const { trigger, channels } = settings();
-      setLevel(state, trigger.level + (n * (channels[trigger.source]?.scale ?? 1)) / 20);
-      changed();
-    },
+    turn: (n) => { turnLevel(state, n); changed(); },
     push: () => press('middle'),
-  }), later('Menu', 4), mode, key('Force', () => press('force')));
+  }), menu, mode, key('Force', () => press('force')));
 
   ['1', '2', '3', '4', 'EXT'].forEach((name, i) => {
     const input = el('div', { className: 'bnc', style: `left:${554 + 88 * i}px` }, el('span', {}, name));

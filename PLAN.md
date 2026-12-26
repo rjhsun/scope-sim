@@ -73,7 +73,9 @@ One key switches between Auto and Normal, and the active mode is lit. The screen
 
 Force works only while the scope runs. Run and Single both clear it. Line has no trigger level. EXT shows its level as a readout without a line, since its volts do not belong to a channel grid.
 
-Auto Scale, Default Setup and Reset Bench offer Undo for 8 seconds. Undo restores the scope settings, and only Reset Bench also restores the bench. Withdraw the offer after the next change that Undo would discard. Reset Bench returns both the bench and the scope to the starting setup. Auto Scale leaves the coupling alone, because choosing AC is part of measuring ripple.
+Auto Scale, Default Setup and Reset Bench offer Undo for 8 seconds. Undo restores the scope settings and the picture of a stopped scope. Only Reset Bench also restores the bench. Withdraw the offer after the next change that Undo would discard. Reset Bench returns both the bench and the scope to the starting setup. Auto Scale leaves the coupling alone, because choosing AC is part of measuring ripple.
+
+Auto Scale turns on each channel that carries more than 10 mV peak to peak at the input. It keeps 0 V on the screen and shows two to five cycles. Small ripple on a high voltage then stays too small to trigger until the coupling is AC.
 
 A menu with more than six settings uses its last softkey for the next page. A softkey list stays open until a choice, Escape or a press elsewhere. A cursor that is off the screen returns to the nearest edge when its softkey is pressed.
 
@@ -260,6 +262,7 @@ Apply hysteresis, holdoff and trigger coupling. Auto mode sweeps untriggered aft
 | Item | Value |
 |---|---|
 | Hysteresis | 0.3 division, or 15 mV on EXT |
+| LF and HF reject | One pole at 50 kHz. Line is not filtered |
 | Auto timeout | 50 ms or one screen, whichever is longer |
 | Busy time after each sweep | 20 µs |
 | Sweeps per frame | Up to 4, and fewer with more points |
@@ -267,9 +270,11 @@ Apply hysteresis, holdoff and trigger coupling. Auto mode sweeps untriggered aft
 
 Carry the hysteresis state from one frame to the next. An edge that falls between two frames then still counts.
 
+Solve the trigger filters in closed form from the finished signal of the channel. Leave out sines far below the hysteresis when choosing the steps, so fast noise does not use up the search.
+
 ### Records
 
-Store the start time and the settings of a record, then compute its samples when the screen needs them. The noise depends only on the sample number, so a stopped trace never changes.
+Store the start time and the settings of a record, then compute its samples when the screen needs them. The noise depends only on the sample number, so a stopped trace never changes. Invert is the exception and turns a stopped trace over at once.
 
 ### Drawing
 
@@ -300,7 +305,7 @@ Keep `signals`, `circuit`, `scope` and `challenges` free of page code so unit te
 | 1 | Clickable mockup of the panel and bench with a canned trace. Done | Layout, knob feel and probe dragging are approved |
 | 2 | Project setup, signals and circuit models. Done | Results match closed formulas and a brute force integration |
 | 3 | Acquisition, edge trigger, Auto, Normal and Single, screen drawing. Done | A generator sine locks, stops and rescales correctly |
-| 4 | Vertical, horizontal, trigger and channel menus, Auto Scale, Default Setup | Every control in the first six rows of the controls table works, except the pulse width trigger |
+| 4 | Vertical, horizontal, trigger and channel menus, Auto Scale, Default Setup. Done | Every control in the first six rows of the controls table works, except the pulse width trigger |
 | 5 | Probes, grounding faults and all four boards | Every row of the fault table reproduces |
 | 6 | Measurements, cursors, acquisition modes and math | Readings match known signals within the expected resolution |
 | 7 | FFT and pulse width trigger | The hidden tone and the rare glitch can both be found |

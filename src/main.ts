@@ -1,22 +1,28 @@
 import './style.css';
 import './instrument.css';
 import type { Generator } from './bench/generator';
-import { $, refresh, watch } from './panel/dom';
+import { $, refresh, toast, watch } from './panel/dom';
 import { buildGenerator } from './panel/generator';
 import { setKnobScale } from './panel/knob';
-import { buildPanel, setLevel } from './panel/panel';
-import type { PanelState } from './panel/panel';
+import { setLevel } from './panel/level';
+import { buildMenus } from './panel/menus';
+import { buildPanel } from './panel/panel';
 import { describe, draw } from './panel/screen';
+import { coarse, snapshot } from './panel/state';
+import type { PanelState, Setup } from './panel/state';
+import { buildUndo } from './panel/undo';
 import type { Trace } from './scope/record';
 import type { Command, Frame } from './scope/scope';
 import { defaults } from './scope/settings';
+import type { Settings } from './scope/settings';
 import type { Request } from './scope/worker';
 
 const generator: Generator = { shape: 'sine', freq: 1000, ampl: 2, offset: 0, duty: 0.2 };
-const state: PanelState = { settings: defaults(), mode: 'run', selected: 0, levelShown: false, fine: { time: false, channels: [false, false, false, false] } };
+const state: PanelState = { settings: defaults(), mode: 'run', selected: 0, menu: 0, fine: coarse(), levelShown: false };
 
 // The first look at the screen shows a steady sine. Every input has a 10x probe.
 [0.05, 0.2, 0.1, 0.1].forEach((scale, i) => Object.assign(state.settings.channels[i]!, { scale, ratio: 10 }));
+state.settings.trigger.ext = 10;
 
 // ---------------------------------------------------------------- Scope worker
 
@@ -32,7 +38,7 @@ const changed = () => { dirty = true; };
 const press = (command: Command) => {
   commands.push(command);
   // Show the new lamp at once. The scope confirms it with the next frame.
-  if (command !== 'force' && command !== 'middle') state.mode = command;
+  if (command === 'run' || command === 'stop' || command === 'single') state.mode = command;
 };
 
 worker.addEventListener('message', ({ data }: MessageEvent<Frame>) => {
@@ -41,6 +47,7 @@ worker.addEventListener('message', ({ data }: MessageEvent<Frame>) => {
   if (data.traces) traces = data.traces;
   if (data.middle !== undefined) { setLevel(state, data.middle); changed(); refresh(); }
   if (state.mode !== data.mode && !commands.length) { state.mode = data.mode; refresh(); }
+  if (data.scaled !== undefined) finishAutoScale(data.scaled);
   stale = true;
 });
 worker.addEventListener('error', () => { $('failure').hidden = false; });
@@ -52,6 +59,45 @@ function ask(): void {
   worker.postMessage(request);
   commands = [];
   dirty = false;
+}
+
+// ---------------------------------------------------------------- Setups
+
+const openMenu = buildMenus(state, changed);
+
+const offerUndo = buildUndo(state, (saved) => {
+  Object.assign(state, saved);
+  openMenu(saved.menu);
+  commands.push('restore');
+  changed();
+  refresh();
+});
+
+let beforeScale: Setup | null = null;
+function autoScale(): void {
+  beforeScale ??= snapshot(state);
+  commands.push('scale');
+}
+/** The scope looks for signals, so the new settings arrive with its next frame. */
+function finishAutoScale(scaled: Settings | null): void {
+  const saved = beforeScale;
+  beforeScale = null;
+  if (!scaled || !saved) { toast('No signals found'); return; }
+  const { source } = scaled.trigger;
+  Object.assign(state, { settings: scaled, mode: 'run', selected: source, fine: coarse() });
+  openMenu(source);
+  changed();
+  offerUndo('Auto Scale', saved);
+  refresh();
+}
+
+function defaultSetup(): void {
+  const saved = snapshot(state);
+  Object.assign(state, { settings: defaults(), mode: 'run', selected: 0, fine: coarse() });
+  openMenu(0);
+  commands.push('reset');
+  changed();
+  offerUndo('Default Setup', saved);
 }
 
 // ---------------------------------------------------------------- Page
@@ -90,7 +136,7 @@ function switchTheme(): void {
   try { localStorage.setItem(THEME, root.dataset.theme); } catch { /* Storage can be off. */ }
 }
 
-buildPanel(state, { changed, press, theme: switchTheme });
+buildPanel(state, { changed, press, open: openMenu, autoScale, defaultSetup, theme: switchTheme });
 buildGenerator(generator, changed);
 watch(() => { stale = true; });
 new ResizeObserver(fit).observe($('fit'));
@@ -107,7 +153,7 @@ function tick(time: number): void {
   if (time - askedAt >= (calm.matches && !dirty && !commands.length ? 250 : 31)) { askedAt = time; ask(); }
   if (!frame) return;
   if (stale || levelShown !== state.levelShown) {
-    draw(canvas, Math.min(3, Math.max(1, (devicePixelRatio || 1) * scale)), { settings: state.settings, frame, traces, selected: state.selected, levelShown: state.levelShown });
+    draw(canvas, Math.min(3, Math.max(1, (devicePixelRatio || 1) * scale)), { settings: state.settings, frame, traces, selected: state.selected, menu: state.menu, levelShown: state.levelShown });
     stale = false;
     levelShown = state.levelShown;
   }

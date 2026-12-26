@@ -7,6 +7,7 @@ export interface Channel extends FrontEnd {
   /** Place of 0 V on the screen, in divisions above the center. */
   pos: number;
   ratio: 1 | 10;
+  invert: boolean;
 }
 
 export interface Trigger {
@@ -16,7 +17,11 @@ export interface Trigger {
   /** Volts at the input. */
   level: number;
   mode: 'Auto' | 'Normal';
+  coupling: 'DC' | 'LF reject' | 'HF reject';
+  /** Shortest time from one trigger to the next. */
   holdoff: number;
+  /** Probe ratio of EXT. */
+  ext: 1 | 10;
 }
 
 export interface Settings {
@@ -31,14 +36,15 @@ export interface Settings {
 }
 
 export const DIVISIONS = { across: 10, down: 8 };
-export const LIMITS = { tdiv: [5e-9, 0.1], scale: [2e-3, 5], pos: 8, level: 6 } as const;
+export const LIMITS = { tdiv: [5e-9, 0.1], scale: [2e-3, 5], pos: 8, level: 6, ext: 8 } as const;
+export const SHORTEST_HOLDOFF = 6e-8;
 const FASTEST_RATE = 1e9;
 
 export const defaults = (): Settings => ({
-  channels: [0, 1, 2, 3].map((i) => ({ on: i === 0, scale: 1, pos: 0, ratio: 1, coupling: 'DC', limit: false })),
+  channels: [0, 1, 2, 3].map((i) => ({ on: i === 0, scale: 1, pos: 0, ratio: 1, coupling: 'DC', limit: false, invert: false })),
   tdiv: 1e-4,
   delay: 0,
-  trigger: { source: 0, slope: 'Rising', level: 0, mode: 'Auto', holdoff: 6e-8 },
+  trigger: { source: 0, slope: 'Rising', level: 0, mode: 'Auto', coupling: 'DC', holdoff: SHORTEST_HOLDOFF, ext: 1 },
   memory: 1e5,
 });
 

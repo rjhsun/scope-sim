@@ -26,7 +26,7 @@ export interface Record {
   step: number;
   count: number;
   seed: number;
-  inputs: ({ signal: Signal; scale: number; pos: number } | null)[];
+  inputs: ({ signal: Signal; scale: number; pos: number; invert: boolean } | null)[];
 }
 
 let buffer = new Float64Array(0);
@@ -62,7 +62,7 @@ export const COLUMNS = 712;
 const TAPS = 10;
 
 /** Turn the part of a record that is on the screen into a trace, or null when none of it is. */
-export function view(record: Record, channel: number, { tdiv, delay }: Settings, { scale, pos }: Channel): Trace | null {
+export function view(record: Record, channel: number, { tdiv, delay }: Settings, { scale, pos, invert }: Channel): Trace | null {
   const width = DIVISIONS.across * tdiv;
   const left = delay - width / 2;
   const { first, step, count } = record;
@@ -70,7 +70,9 @@ export function view(record: Record, channel: number, { tdiv, delay }: Settings,
   const start = Math.max(0, Math.ceil((left - first) / step - 1e-6));
   const end = Math.min(count - 1, Math.floor((left + width - first) / step + 1e-6));
   const across = width / step;
-  const toDivisions = (volts: number) => volts / scale + pos;
+  // A record that was taken the other way up turns over at once.
+  const size = invert === record.inputs[channel]!.invert ? scale : -scale;
+  const toDivisions = (volts: number) => volts / size + pos;
 
   if (across < COLUMNS) {
     // Few samples. Draw the smooth curve that passes through them.
@@ -103,7 +105,11 @@ export function view(record: Record, channel: number, { tdiv, delay }: Settings,
     if (value < low[column]!) low[column] = value;
     if (value > high[column]!) high[column] = value;
   }
-  for (let i = 0; i < low.length; i++) { low[i] = toDivisions(low[i]!); high[i] = toDivisions(high[i]!); }
+  for (let i = 0; i < low.length; i++) {
+    const ends = [toDivisions(low[i]!), toDivisions(high[i]!)] as const;
+    low[i] = Math.min(...ends);
+    high[i] = Math.max(...ends);
+  }
   return { channel, from: (firstColumn + 0.5) / COLUMNS, step: 1 / COLUMNS, low, high };
 }
 

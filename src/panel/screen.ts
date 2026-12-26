@@ -2,6 +2,9 @@ import { clamp, si } from '../number';
 import type { Trace } from '../scope/record';
 import type { Frame, State } from '../scope/scope';
 import type { Settings } from '../scope/settings';
+import { shownLevel } from './level';
+import { menuName } from './state';
+import type { Menu } from './state';
 
 export const COLORS = ['#ffd83d', '#55e070', '#55aeff', '#ff76ad', '#c5cbd4'] as const;
 export const SOURCES = ['CH1', 'CH2', 'CH3', 'CH4', 'EXT', 'Line'] as const;
@@ -19,16 +22,15 @@ export interface Picture {
   traces: Trace[];
   /** The channel on top. */
   selected: number;
+  menu: Menu;
   /** Whether to draw the trigger level across the screen. */
   levelShown: boolean;
 }
 
 /** Volts per division as the learner reads it. */
 export const shownVolts = ({ channels }: Settings, i: number): number => channels[i]!.scale * channels[i]!.ratio;
-/** Trigger level as the learner reads it. */
-export const shownLevel = ({ trigger, channels }: Settings): number => trigger.level * (channels[trigger.source]?.ratio ?? 1);
 
-export function draw(canvas: HTMLCanvasElement, density: number, { settings, frame, traces, selected, levelShown }: Picture): void {
+export function draw(canvas: HTMLCanvasElement, density: number, { settings, frame, traces, selected, menu, levelShown }: Picture): void {
   const [width, height] = [Math.round(SCREEN.w * density), Math.round(SCREEN.h * density)];
   if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
   const g = canvas.getContext('2d')!;
@@ -78,7 +80,8 @@ export function draw(canvas: HTMLCanvasElement, density: number, { settings, fra
     g.beginPath(); g.moveTo(GRID.x + GRID.w + 8, y - 5); g.lineTo(GRID.x + GRID.w, y); g.lineTo(GRID.x + GRID.w + 8, y + 5); g.fill();
   }
 
-  drawTopBand(g, settings, frame.state);
+  drawTopBand(g, settings, frame.state, menu);
+  drawHeading(g, settings, menu);
   drawSideBar(g, settings, frame.rate);
 }
 
@@ -113,12 +116,29 @@ function drawTrace(g: CanvasRenderingContext2D, { from, step, low, high }: Trace
   g.stroke();
 }
 
-function drawTopBand(g: CanvasRenderingContext2D, settings: Settings, state: State): void {
+/** The name of the open menu, above its softkeys. */
+function drawHeading(g: CanvasRenderingContext2D, { channels }: Settings, menu: Menu): void {
+  g.fillStyle = menu === 'trigger' ? '#cfd6df' : COLORS[menu]!;
+  g.font = '600 11px system-ui';
+  const heading = `${menuName(menu)}${menu !== 'trigger' && !channels[menu]!.on ? ', off' : ''}`;
+  g.fillText(heading, 2, 309.5);
+  const { width } = g.measureText(heading);
+  g.globalAlpha = 0.45;
+  g.fillRect(width + 8, 309, 490 - width, 1);
+  g.globalAlpha = 1;
+}
+
+function drawTopBand(g: CanvasRenderingContext2D, settings: Settings, state: State, menu: Menu): void {
   const small = '10.500px system-ui';
   const bold = '600 12.500px system-ui';
   g.textAlign = 'left';
-  settings.channels.forEach(({ on, coupling, ratio, limit }, i) => {
+  settings.channels.forEach(({ on, coupling, ratio, limit, invert }, i) => {
     const x = 1 + i * 73;
+    if (i === menu) {
+      g.beginPath(); g.roundRect(x, 1, 71, 27, 4);
+      g.globalAlpha = 0.2; g.fillStyle = COLORS[i]!; g.fill();
+      g.globalAlpha = 1; g.strokeStyle = COLORS[i]!; g.lineWidth = 1; g.stroke();
+    }
     g.fillStyle = on ? COLORS[i]! : '#262b32';
     g.beginPath(); g.roundRect(x + 2, 2.5, 13, 13, 3); g.fill();
     g.font = bold;
@@ -127,7 +147,7 @@ function drawTopBand(g: CanvasRenderingContext2D, settings: Settings, state: Sta
     g.fillStyle = on ? COLORS[i]! : '#8a94a1';
     if (on) g.fillText(`${si(shownVolts(settings, i), 'V')}/`, x + 18, 9.5, 51);
     g.font = small;
-    g.fillText(on ? `${coupling} ${ratio}x${limit ? ' BW' : ''}` : 'Off', x + 3, 22, 66);
+    g.fillText(on ? `${coupling} ${ratio}x${limit ? ' BW' : ''}${invert ? ' Inv' : ''}` : 'Off', x + 3, 22, 66);
   });
   g.fillStyle = '#fff'; g.font = bold;
   g.fillText(`${si(settings.tdiv, 's')}/`, 298, 9.5, 58);
@@ -160,7 +180,8 @@ function drawSideBar(g: CanvasRenderingContext2D, settings: Settings, rate: numb
   };
   title('Trigger', trigger.mode);
   const arrow = { Rising: '↑', Falling: '↓', Either: '↕' }[trigger.slope];
-  line(`${arrow} ${SOURCES[trigger.source]}`, trigger.source === 5 ? '' : si(shownLevel(settings), 'V'), COLORS[trigger.source] ?? COLORS[4]);
+  const filter = trigger.source === 5 ? '' : { DC: '', 'LF reject': ' LFR', 'HF reject': ' HFR' }[trigger.coupling];
+  line(`${arrow} ${SOURCES[trigger.source]}${filter}`, trigger.source === 5 ? '' : si(shownLevel(settings), 'V'), COLORS[trigger.source] ?? COLORS[4]);
   y -= 4;
   title('Acquire', `${memory / 1000}k`);
   line('Sample');
@@ -171,9 +192,9 @@ function drawSideBar(g: CanvasRenderingContext2D, settings: Settings, rate: numb
 export function describe(settings: Settings, { state, rate }: Frame): string {
   const { channels, trigger, tdiv } = settings;
   const parts = [{ Stop: 'Stopped', Wait: 'Waiting for a trigger', Auto: 'Not triggered', 'Trig’d': 'Triggered' }[state], `${si(tdiv, 's')} per division`];
-  channels.forEach(({ on, coupling, ratio, limit }, i) => {
-    if (on) parts.push(`Channel ${i + 1} at ${si(shownVolts(settings, i), 'V')} per division, ${coupling} coupling, ${ratio}x probe${limit ? ', 20 MHz limit' : ''}`);
+  channels.forEach(({ on, coupling, ratio, limit, invert }, i) => {
+    if (on) parts.push(`Channel ${i + 1} at ${si(shownVolts(settings, i), 'V')} per division, ${coupling} coupling, ${ratio}x probe${limit ? ', 20 MHz limit' : ''}${invert ? ', inverted' : ''}`);
   });
-  parts.push(`${trigger.mode} trigger mode`, `Trigger on ${SOURCES[trigger.source]}${trigger.source === 5 ? '' : ` at ${si(shownLevel(settings), 'V')}`}`, si(rate, 'Sa/s'));
+  parts.push(`${trigger.mode} trigger mode`, `Trigger on ${SOURCES[trigger.source]}${trigger.source === 5 ? '' : ` at ${si(shownLevel(settings), 'V')}`}${trigger.source === 5 || trigger.coupling === 'DC' ? '' : ` with ${trigger.coupling}`}`, si(rate, 'Sa/s'));
   return `${parts.join('. ')}.`;
 }

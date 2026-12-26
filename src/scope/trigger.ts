@@ -8,6 +8,8 @@ interface Grid {
   period: number;
   start: Instant;
   at: number[];
+  /** Amplitude of a sine. Anything else always counts. */
+  size: number;
 }
 
 /** Points in one cycle of a sine. */
@@ -21,8 +23,8 @@ const known = new WeakMap<Signal, Grid[]>();
 function gridsOf(signal: Signal): Grid[] {
   const found = known.get(signal);
   if (found) return found;
-  const grids: Grid[] = signal.sines.filter(({ ampl }) => ampl > 1e-9).map(({ freq }) => ({
-    period: 1 / freq, start: origin, at: Array.from({ length: SINE_POINTS }, (_, i) => i / SINE_POINTS / freq),
+  const grids: Grid[] = signal.sines.filter(({ ampl }) => ampl > 1e-9).map(({ ampl, freq }) => ({
+    period: 1 / freq, start: origin, at: Array.from({ length: SINE_POINTS }, (_, i) => i / SINE_POINTS / freq), size: ampl,
   }));
   for (const { lines, poles, startRe, startIm } of signal.runs) {
     const at: number[] = [];
@@ -40,18 +42,18 @@ function gridsOf(signal: Signal): Grid[] {
       });
       at.push(...offsets.filter((x) => x < length).map((x) => begin + x));
     });
-    grids.push({ period: lines.period, start: lines.start, at: [...new Set(at)].sort((a, b) => a - b) });
+    grids.push({ period: lines.period, start: lines.start, at: [...new Set(at)].sort((a, b) => a - b), size: Infinity });
   }
   known.set(signal, grids);
   return grids;
 }
 
-/** Walks through every time that matters, in seconds after a starting moment. */
+/** Walks through every time that matters, in seconds after a starting moment. It passes over sines of a small size. */
 class Walk {
   private readonly parts: { at: number[]; period: number; base: number; next: number }[];
 
-  constructor(signal: Signal, from: Instant) {
-    this.parts = gridsOf(signal).map(({ at, period, start }) => {
+  constructor(signal: Signal, from: Instant, small = 0) {
+    this.parts = gridsOf(signal).filter(({ size }) => size > small).map(({ at, period, start }) => {
       const phase = Number.isFinite(period) ? wrap(phaseIn(from, period) - phaseIn(start, period), period) : between(start, from);
       const next = at.findIndex((t) => t > phase);
       return next >= 0 ? { at, period, base: -phase, next } : { at, period, base: period - phase, next: 0 };
@@ -93,7 +95,8 @@ export interface Primed {
  */
 export function findEdge(signal: Signal, from: Instant, span: number, { slope, level, hysteresis }: Edge, looks: number, primed: Primed = { below: false, above: false }): number | null {
   const at = (t: number) => valueAt(signal, later(from, t));
-  const walk = new Walk(signal, from);
+  // A wiggle far below the hysteresis cannot make an edge of its own.
+  const walk = new Walk(signal, from, hysteresis / 8);
   let before = 0;
   let value = at(0);
   primed.below ||= value < level - hysteresis;
@@ -123,15 +126,30 @@ export function findEdge(signal: Signal, from: Instant, span: number, { slope, l
 }
 
 /** The lowest and highest value over one cycle of the slowest part. */
-export function extremes(signal: Signal, from: Instant, looks = 6000): [low: number, high: number] {
+export function extremes(signal: Signal, from: Instant): [low: number, high: number] {
+  const parts = signal.sines.length + signal.runs.length;
+  const looks = parts > 1 ? 6000 : Infinity;
   const walk = new Walk(signal, from);
   const span = Math.max(0, ...gridsOf(signal).map(({ period }) => (Number.isFinite(period) ? period : 0)));
   let low = valueAt(signal, from);
   let high = low;
-  for (let i = 0, t = walk.next(); i < looks && t <= span; i++, t = walk.next()) {
+  for (let i = 0, t = walk.next(); t <= span && Number.isFinite(t); i++, t = walk.next()) {
+    if (i > looks) return reach(signal, from);
     const value = valueAt(signal, later(from, t));
     low = Math.min(low, value);
     high = Math.max(high, value);
+  }
+  return [low, high];
+}
+
+/** The range of a signal whose fast and slow parts have nothing to do with each other. Sooner or later their peaks meet. */
+function reach({ offset, sines, runs }: Signal, from: Instant): [low: number, high: number] {
+  let [low, high] = [offset, offset];
+  for (const { ampl } of sines) { low -= ampl; high += ampl; }
+  for (const run of runs) {
+    const [bottom, top] = extremes({ offset: 0, sines: [], runs: [run] }, from);
+    low += bottom;
+    high += top;
   }
   return [low, high];
 }
