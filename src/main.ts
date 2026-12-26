@@ -7,6 +7,7 @@ import { buildBench } from './panel/bench';
 import { buildChallenge } from './panel/challenge';
 import { $, refresh, toast, watch } from './panel/dom';
 import { buildGenerator } from './panel/generator';
+import { History } from './panel/history';
 import { setKnobScale } from './panel/knob';
 import { LAYOUTS } from './panel/layout';
 import { setLevel } from './panel/level';
@@ -45,6 +46,7 @@ let waiting = false;
 let frame: Frame | null = null;
 let traces: Trace[] = [];
 let stale = true;
+const history = new History();
 
 const changed = () => { dirty = true; };
 const press = (command: Command) => {
@@ -56,7 +58,10 @@ const press = (command: Command) => {
 worker.addEventListener('message', ({ data }: MessageEvent<Frame>) => {
   waiting = false;
   frame = data;
-  if (data.traces) traces = data.traces;
+  if (data.traces) {
+    traces = data.traces;
+    history.add(traces, density());
+  }
   if (data.middle !== undefined) { setLevel(state, data.middle); changed(); refresh(); }
   if (state.mode !== data.mode && !commands.length) { state.mode = data.mode; refresh(); }
   if (state.rate !== data.rate) { state.rate = data.rate; refresh(); }
@@ -69,6 +74,7 @@ function ask(): void {
   if (waiting) return;
   waiting = true;
   const request: Request = { commands, ...(dirty ? { change: { settings: state.settings, bench } } : {}) };
+  if (dirty || commands.includes('clear')) history.expect(state.settings, commands.includes('clear'));
   worker.postMessage(request);
   commands = [];
   dirty = false;
@@ -76,7 +82,7 @@ function ask(): void {
 
 // ---------------------------------------------------------------- Setups
 
-const openMenu = buildMenus(state, changed, { isDark, setDark, reset });
+const openMenu = buildMenus(state, changed, { isDark, setDark, clear: () => press('clear'), reset });
 
 const offerUndo = buildUndo(state, bench, ({ bench: before, ...saved }) => {
   Object.assign(state, saved);
@@ -160,6 +166,8 @@ function reset(): void {
 // ---------------------------------------------------------------- Page
 
 let scale = 1;
+/** Canvas pixels for each unit of the panel. */
+const density = () => Math.min(3, Math.max(1, (devicePixelRatio || 1) * scale));
 const root = document.documentElement;
 
 /** Use the layout that gives larger controls. Prefer the tall one when they are close. */
@@ -213,7 +221,7 @@ function tick(time: number): void {
   if (time - askedAt >= (calm.matches && !dirty && !commands.length ? 250 : 31)) { askedAt = time; ask(); }
   if (!frame) return;
   if (stale || levelShown !== state.levelShown) {
-    draw(canvas, Math.min(3, Math.max(1, (devicePixelRatio || 1) * scale)), { settings: state.settings, frame, traces, selected: state.selected, menu: state.menu, levelShown: state.levelShown });
+    draw(canvas, density(), { settings: state.settings, frame, traces, history: history.picture, selected: state.selected, menu: state.menu, levelShown: state.levelShown });
     stale = false;
     levelShown = state.levelShown;
   }

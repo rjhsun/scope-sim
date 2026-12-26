@@ -7,6 +7,7 @@ import { knob } from './knob';
 import { shownLevel, turnLevel } from './level';
 import { COLORS, SOURCES, shownVolts } from './screen';
 import { menuName } from './state';
+import { columnX } from './tags';
 import type { Menu, PanelState } from './state';
 
 export interface PanelActions {
@@ -116,7 +117,7 @@ export function buildPanel(state: PanelState, { changed, press, open, autoScale,
   }), menu, mode, key('Force', () => press('force')));
 
   ['1', '2', '3', '4', 'EXT'].forEach((name, i) => {
-    const input = el('div', { className: 'bnc', style: `left:${554 + 88 * i}px` }, el('span', {}, name));
+    const input = el('div', { className: 'bnc', style: `left:${columnX(i) - 44}px` }, el('span', {}, name));
     // The metal collar of the plug covers the jack, as it does on a real scope.
     input.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="24.500" fill="#14171b" stroke="${i === 4 ? '#8b94a0' : COLORS[i]}" stroke-width="3.500"/>
       <circle cx="27" cy="27" r="21" fill="url(#steel)" stroke="#4b535d"/><circle cx="27" cy="27" r="18.700" fill="none" stroke="#5d666f" stroke-width="3.600" stroke-dasharray="1.400 1.537"/>

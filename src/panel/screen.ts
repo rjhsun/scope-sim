@@ -18,6 +18,8 @@ const TRIGGER_COLOR = '#ffb25e';
 const CURSOR_COLOR = '#f2f5f8';
 /** Brightness of the channels behind a spectrum. */
 const BEHIND = 0.45;
+/** Brightness of the old traces that Persistence keeps. */
+const KEPT = 0.5;
 const DOUBT_COLOR = '#ff9d6b';
 /** Short names for the side bar. */
 const SHORT: Partial<Record<MeasureType, string>> = {
@@ -35,6 +37,8 @@ export interface Picture {
   settings: Settings;
   frame: Frame;
   traces: Trace[];
+  /** The old traces that Persistence keeps. */
+  history: HTMLCanvasElement | null;
   /** The channel on top. */
   selected: number;
   menu: Menu;
@@ -45,7 +49,30 @@ export interface Picture {
 /** Volts per division as the learner reads it. */
 export const shownVolts = ({ channels }: Settings, i: number): number => channels[i]!.scale * channels[i]!.ratio;
 
-export function draw(canvas: HTMLCanvasElement, density: number, { settings, frame, traces, selected, menu, levelShown }: Picture): void {
+const colorOf = ({ channel }: Trace) => (channel === 4 ? MATH_COLOR : COLORS[channel]!);
+
+/** Draw traces over the ones that a canvas already holds. A new size keeps them. */
+export function addTraces(canvas: HTMLCanvasElement, density: number, traces: Trace[]): void {
+  const [width, height] = [Math.round(SCREEN.w * density), Math.round(SCREEN.h * density)];
+  const g = canvas.getContext('2d')!;
+  if (canvas.width !== width || canvas.height !== height) {
+    const old = canvas.width && canvas.height ? Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }) : null;
+    old?.getContext('2d')!.drawImage(canvas, 0, 0);
+    Object.assign(canvas, { width, height });
+    if (old) g.drawImage(old, 0, 0, width, height);
+  }
+  g.setTransform(density, 0, 0, density, 0, 0);
+  g.lineJoin = 'round';
+  g.lineWidth = 1.2;
+  for (const trace of traces) {
+    g.strokeStyle = colorOf(trace);
+    // Halos would pile up into a thick band.
+    outline(g, trace);
+    g.stroke();
+  }
+}
+
+export function draw(canvas: HTMLCanvasElement, density: number, { settings, frame, traces, history, selected, menu, levelShown }: Picture): void {
   const [width, height] = [Math.round(SCREEN.w * density), Math.round(SCREEN.h * density)];
   if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
   const g = canvas.getContext('2d')!;
@@ -60,10 +87,14 @@ export function draw(canvas: HTMLCanvasElement, density: number, { settings, fra
   g.beginPath();
   g.rect(GRID.x, GRID.y, GRID.w, GRID.h);
   g.clip();
+  if (history) {
+    g.globalAlpha = (display.trace / 100) * KEPT;
+    g.drawImage(history, 0, 0, SCREEN.w, SCREEN.h);
+  }
   g.lineJoin = 'round';
   const layer = ({ channel }: Trace) => (channel === 4 ? 2 : Number(channel === selected));
   for (const trace of [...traces].sort((a, b) => layer(a) - layer(b))) {
-    g.strokeStyle = trace.channel === 4 ? MATH_COLOR : COLORS[trace.channel]!;
+    g.strokeStyle = colorOf(trace);
     drawTrace(g, trace, (display.trace / 100) * (frame.sweeps > 1 && trace.channel < 4 ? 0.62 : 1) * (math.op === 'FFT' && trace.channel < 4 ? BEHIND : 1));
   }
   g.globalAlpha = 1;
@@ -124,7 +155,7 @@ function drawGrid(g: CanvasRenderingContext2D, brightness: number): void {
   });
 }
 
-function drawTrace(g: CanvasRenderingContext2D, { from, step, low, high }: Trace, alpha: number): void {
+function outline(g: CanvasRenderingContext2D, { from, step, low, high }: Trace): void {
   g.beginPath();
   for (let i = 0; i < low.length; i++) {
     const x = GRID.x + (from + i * step) * GRID.w;
@@ -132,6 +163,10 @@ function drawTrace(g: CanvasRenderingContext2D, { from, step, low, high }: Trace
     if (i) g.lineTo(x, y); else g.moveTo(x, y);
     if (high) g.lineTo(x, toY(clamp(high[i]!, -4.1, 4.1)));
   }
+}
+
+function drawTrace(g: CanvasRenderingContext2D, trace: Trace, alpha: number): void {
+  outline(g, trace);
   // A soft halo, like phosphor behind glass
   g.globalAlpha = alpha * 0.16; g.lineWidth = 4;
   g.stroke();
@@ -316,12 +351,13 @@ function drawSideBar(g: CanvasRenderingContext2D, settings: Settings, { rate, re
 
 /** The screen in words, for screen readers. */
 export function describe(settings: Settings, { state, rate, readings }: Frame): string {
-  const { channels, trigger, tdiv, cursors, measures } = settings;
+  const { channels, trigger, tdiv, cursors, measures, display } = settings;
   const parts = [{ Stop: 'Stopped', Wait: 'Waiting for a trigger', Auto: 'Not triggered', Triggered: 'Triggered' }[state], `${si(tdiv, 's')} per division`];
   channels.forEach(({ on, coupling, ratio, limit, invert }, i) => {
     if (on) parts.push(`Channel ${i + 1} at ${si(shownVolts(settings, i), 'V')} per division, ${coupling} coupling, ${ratio}x probe${limit ? ', 20 MHz limit' : ''}${invert ? ', inverted' : ''}`);
   });
   parts.push(`${trigger.mode} trigger mode`, `Trigger on ${trigger.type === 'Edge' ? '' : `${trigger.polarity.toLowerCase()} pulses ${trigger.when === 'Shorter' ? 'shorter' : 'longer'} than ${si(trigger.width, 's')} on `}${SOURCES[trigger.source]}${trigger.source === 5 ? '' : ` at ${si(shownLevel(settings), 'V')}`}${trigger.source === 5 || trigger.coupling === 'DC' ? '' : ` with ${trigger.coupling}`}`, si(rate, 'Sa/s'));
+  if (display.persist) parts.push('Old traces stay on the screen');
   if (cursors.on) {
     const { x, y } = cursorAxes(settings, rate);
     parts.push(`Cursor difference ${reading(difference(settings, rate, 'x'), x.unit)} and ${reading(difference(settings, rate, 'y'), inHertz(settings) ? 'dB' : y.unit)}`);

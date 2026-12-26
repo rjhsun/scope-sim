@@ -20,9 +20,9 @@ export type Inputs = readonly Signal[];
 export type Mode = 'run' | 'single' | 'stop';
 /**
  * middle asks for the 50 percent level. scale is Auto Scale. reset starts over after a Default Setup.
- * restore brings back the picture from before the last scale or reset.
+ * restore brings back the picture from before the last scale or reset. clear empties the screen.
  */
-export type Command = 'run' | 'stop' | 'single' | 'force' | 'middle' | 'scale' | 'reset' | 'restore';
+export type Command = 'run' | 'stop' | 'single' | 'force' | 'middle' | 'scale' | 'reset' | 'restore' | 'clear';
 export type State = 'Stop' | 'Wait' | 'Auto' | 'Triggered';
 
 export interface Frame {
@@ -115,6 +115,10 @@ export class Scope {
       if (!this.kept) return;
       this.shown = this.kept.shown;
       this.enter(this.kept.mode);
+    } else if (command === 'clear') {
+      this.shown = [];
+      this.average = null;
+      this.fresh = true;
     } else {
       // Single shows nothing until its event arrives.
       if (command === 'single') this.shown = [];

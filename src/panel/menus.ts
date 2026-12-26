@@ -69,12 +69,14 @@ const HELP = ['Knobs', 'Keys', 'Probes'];
 export interface PageActions {
   isDark: () => boolean;
   setDark: (dark: boolean) => void;
+  /** Empty the screen of the scope. */
+  clear: () => void;
   /** Bring the scope and the bench back to the start. */
   reset: () => void;
 }
 
 /** Build the softkeys and the Entry knob. The result opens a menu. */
-export function buildMenus(state: PanelState, changed: () => void, { isDark, setDark, reset }: PageActions): (menu: Menu) => void {
+export function buildMenus(state: PanelState, changed: () => void, { isDark, setDark, clear, reset }: PageActions): (menu: Menu) => void {
   const pop = $('pop');
   /** What had the focus before the list took it. */
   let origin: HTMLElement | null = null;
@@ -189,6 +191,8 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
       case 'display': return [
         { label: 'Trace', text: () => `${display.trace}%`, turn: (n) => { display.trace = clamp(display.trace + 5 * n, 10, 100); } },
         { label: 'Grid', text: () => `${display.grid}%`, turn: (n) => { display.grid = clamp(display.grid + 5 * n, 0, 100); } },
+        field('Persistence', display, 'persist', [false, true], OFF_ON),
+        { label: 'Clear', press: clear },
       ];
       case 'utility': return [
         { label: 'Help', text: () => 'Controls', press: () => { topic = 0; open('help'); } },
@@ -340,7 +344,7 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
 
   const slow = () => { if (state.menu === 'help') return true; const item = keys()[active ?? 0]; return isChoice(item) || Boolean(item && 'slow' in item && item.slow); };
   $('g-entry').append(knob({
-    name: 'Entry', size: 46, color: 'light-dark(#4b535d, #e3e8ee)', quick: true, list: slow, turn,
+    name: 'Entry', size: 40, color: 'light-dark(#4b535d, #e3e8ee)', quick: true, list: slow, turn,
     push: () => {
       hide();
       const item = active === null ? undefined : keys()[active];

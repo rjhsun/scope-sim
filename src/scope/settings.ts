@@ -76,8 +76,8 @@ export interface Settings {
   math: MathTrace;
   measures: Measure[];
   cursors: Cursors;
-  /** Brightness in percent. */
-  display: { trace: number; grid: number };
+  /** Brightness in percent, and whether old traces stay on the screen. */
+  display: { trace: number; grid: number; persist: boolean };
 }
 
 export const DIVISIONS = { across: 10, down: 8 };
@@ -97,7 +97,7 @@ export const defaults = (): Settings => ({
   math: { op: 'Off', a: 0, b: 1, scale: 1, pos: 0, span: 0, center: 0, db: 10, top: 20, window: 'Hann' },
   measures: [],
   cursors: { on: false, source: 0, x: [-2.5e-4, 2.5e-4], y: [-2, 2] },
-  display: { trace: 80, grid: 50 },
+  display: { trace: 80, grid: 50, persist: false },
 });
 
 /** Math also takes samples of its sources while their traces are off. */

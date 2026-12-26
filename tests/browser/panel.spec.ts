@@ -171,6 +171,46 @@ test('the run keys and setups work', async ({ page }) => {
   await expect(screen(page)).toHaveText(/^Triggered\. .*Channel 1 at (20|50)\.0.mV per division/);
 });
 
+test('Persistence keeps old traces until Clear or a new scale', async ({ page }) => {
+  /** Share of the grid that the yellow trace covers. */
+  const lit = () => page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('#screen')!;
+    const small = Object.assign(document.createElement('canvas'), { width: 500, height: 337 });
+    const pen = small.getContext('2d')!;
+    pen.drawImage(canvas, 0, 0, 500, 337);
+    const { data } = pen.getImageData(24, 40, 340, 270);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i]! > 70 && data[i]! - data[i + 2]! > 40) count++;
+    return count / (data.length / 4);
+  });
+  await connectInput(page);
+  // The first pictures can still show loose sweeps.
+  const looks: number[] = [];
+  while (looks.length < 5) { await page.waitForTimeout(250); looks.push(await lit()); }
+  const one = Math.min(...looks);
+  expect(one).toBeGreaterThan(0.005);
+  await press(key(page, 'Display'));
+  await press(key(page, 'Display Persistence, Off'));
+  await expect(screen(page)).toHaveText(/Old traces stay on the screen/);
+
+  // A new signal leaves the old one in place. A new scale does not.
+  const amplitude = dial(page, 'Generator amplitude');
+  await amplitude.press('ArrowDown');
+  await expect.poll(lit).toBeGreaterThan(1.6 * one);
+  await press(key(page, 'Run / Stop'));
+  await expect(screen(page)).toHaveText(/^Stopped\./);
+  expect(await lit()).toBeGreaterThan(1.6 * one);
+  await press(key(page, 'Display Clear'));
+  await expect.poll(lit).toBeLessThan(0.1 * one);
+
+  await press(key(page, 'Run / Stop'));
+  await expect.poll(lit).toBeGreaterThan(0.5 * one);
+  await amplitude.press('ArrowUp');
+  await expect.poll(lit).toBeGreaterThan(1.6 * one);
+  await dial(page, 'Channel 1 position').press('ArrowUp');
+  await expect.poll(lit).toBeLessThan(1.4 * one);
+});
+
 test('the number and arrow keys work the softkeys', async ({ page }) => {
   await page.keyboard.press('1');
   await expect(page.getByRole('button', { name: 'Channel 1 Coupling, AC' })).toBeVisible();

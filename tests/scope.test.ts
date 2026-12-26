@@ -45,6 +45,24 @@ describe('modes', () => {
     expect(lab.run(0.1).mode).toBe('stop');
   });
 
+  test('Clear empties the screen, and only a running scope fills it again', () => {
+    const lab = new Lab(wave, (s) => { s.trigger.mode = 'Normal'; });
+    lab.run(1);
+    lab.change((s) => { s.trigger.level = 3; });
+    lab.run(1);
+    expect(lab.traces.length).toBeGreaterThan(0);
+    lab.scope.press('clear');
+    expect(lab.run(1).state).toBe('Wait');
+    expect(lab.traces).toHaveLength(0);
+    lab.change((s) => { s.trigger.level = 0; });
+    lab.run(1);
+    expect(lab.traces.length).toBeGreaterThan(0);
+    lab.scope.press('stop');
+    lab.scope.press('clear');
+    expect(lab.run(1).mode).toBe('stop');
+    expect(lab.traces).toHaveLength(0);
+  });
+
   test('Single catches one event that happens once', () => {
     const press = instant(103, 0.4567);
     const bounce = levels([[0, 0], [1.1e-4, 3.3], [1.8e-4, 0], [4.2e-4, 3.3], [5e-4, 0]], 1e-7, { before: 3.3, start: press });

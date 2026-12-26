@@ -26,7 +26,7 @@ ScopeSim is a working title.
 ## Left out
 
 - Logic analyzer and serial decoding
-- Zoom window, roll mode, XY display and adjustable persistence
+- Zoom window, roll mode, XY display and fading persistence
 - Save, recall, USB, printing and networking
 - Triggers other than edge and pulse width
 - High resolution and segmented acquisition
@@ -65,7 +65,7 @@ The sample rate falls when the memory cannot fill the screen at full speed. The 
 | Cursors | Two time and two voltage cursors on a channel or the math trace, with ΔX, 1/ΔX and ΔY. Each difference is the second cursor minus the first |
 | Math | One trace with add, subtract, multiply or FFT, plus scale and position. Sources work while their channels are off |
 | Acquire | Sample, peak detect or averaging over 4 to 256 sweeps, and memory depth |
-| Display | Trace and grid brightness |
+| Display | Trace and grid brightness, persistence, Clear |
 | Utility | Help, Theme and Reset. Help and the question before a reset show on the screen of the scope |
 | Entry | One knob that adjusts the highlighted softkey. Push to accept, to step to the next cursor or to switch the FFT center to fine steps |
 
@@ -82,6 +82,8 @@ The number keys 1 to 6 press the softkeys. Arrow keys move through an open list,
 A menu with more than six settings uses its last softkey for the next page. A softkey list stays open until a choice, Escape or a press elsewhere. A cursor that is off the screen returns to the nearest edge when its softkey is pressed.
 
 Trigger sources are CH1 to CH4, EXT and Line. Trigger coupling is DC, low frequency reject or high frequency reject.
+
+Persistence keeps every trace on the screen until Clear. A new signal or trigger setting leaves the old traces in place, so a rare event or a change stays in view. A new scale, position or acquisition setting removes them, because they no longer fit the screen. Clear also empties a stopped screen, as on a real scope.
 
 ### Measurements
 
@@ -217,9 +219,10 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 
 ```text
 +------------------------------------------------------------------+
-| +------------------------+  Entry    Horizontal   [Auto]          |
-| |                        |  (knob)   (scale)(pos) [Def.] [Run][Sgl]|
-| |                        |  [Meas][Curs][Math][Acq][Disp][Util]   |
+| +------------------------+  Horizontal             [Auto]         |
+| |                        |  (scale)   (pos)        [Def.][Run][Sgl]|
+| |                        |  Entry  Tools                          |
+| |                        |  (knob) [Meas][Curs][Math][Acq][Dis][Ut]|
 | |         screen         |  Vertical                    Trigger   |
 | |                        |  (O)   (O)   (O)   (O)       (level)   |
 | |                        |  [1]   [2]   [3]   [4]       [Menu]    |
@@ -236,6 +239,8 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 ```
 
 This is the tall layout, which fits 1024 by 768 without scrolling. The wide layout keeps the scope as it is. The board moves under the screen with its four buttons in one row above it, the probes hang beside it, and the challenge and generator cards stack on the left. The bench then reads from the generator through the board and the probes to the inputs. It fits 1280 by 675.
+
+Entry sits below Horizontal, beside the keys whose settings it turns. The Vertical and Trigger outlines end level with the frame of the screen, and EXT sits below the center of the trigger controls.
 
 The strip with the name is only as tall as its terminals need, so the screen gets the height. Its divisions are almost square.
 
