@@ -160,7 +160,8 @@
 #tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--page); font-weight: 600; }
 
 /* Boards */
-#bench { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+/* Groups inside a drawing ignore touch-action, so the drawing itself keeps a drag from scrolling the page. */
+#bench { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; touch-action: none; }
 #bench text { font-size: 11px; }
 .pcb { fill: #11604a; stroke: #0a3f30; }
 .wire { fill: none; stroke: #4fae8c; stroke-width: 2.500; stroke-linejoin: round; }
@@ -176,7 +177,7 @@
 .point.near circle:first-child { stroke: #fff; stroke-width: 5; }
 #bench .name { font-size: 13px; text-anchor: middle; font-weight: 600; fill: #fff; stroke: #11604a; stroke-width: 3; paint-order: stroke; }
 #bench .name.off-board { fill: var(--ink); stroke: none; }
-.push { pointer-events: auto; cursor: pointer; touch-action: none; }
+.push { pointer-events: auto; cursor: pointer; }
 .push:focus { outline: none; }
 .push:focus-visible .part { stroke: #fff; stroke-width: 2; }
 .push .cap { fill: #d6453d; stroke: #7c211c; stroke-width: 1.500; }
@@ -189,7 +190,7 @@
 /* A light edge in the light theme and a dark one in the dark theme keep leads clear on any background. */
 .lead-edge { stroke: light-dark(#eef2f5, #14171b); stroke-width: 4.500; }
 .lead.spring { stroke: light-dark(#3d4550, #eef2f5); }
-.grab { pointer-events: auto; cursor: grab; touch-action: none; }
+.grab { pointer-events: auto; cursor: grab; }
 .grab:active { cursor: grabbing; }
 .grab .hit { fill: transparent; }
 .grab:focus { outline: none; }

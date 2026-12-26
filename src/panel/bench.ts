@@ -170,6 +170,9 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     probe[part] = point?.id ?? null;
   }
 
+  // A second guard for browsers that ignore touch-action in a drawing.
+  $('bench').addEventListener('touchstart', (event) => event.preventDefault(), { passive: false });
+
   const hands = bench.probes.map((_, i) => {
     const group = svg('g', { style: `--ring:${COLORS[i]}` });
     const cables = [svg('path', { class: 'cable' }), svg('path', { class: 'cable stripe' })];

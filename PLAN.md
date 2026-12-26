@@ -135,7 +135,7 @@ Five identical passive probes connect to CH1 to CH4 and EXT. Each one has:
 - A compensation trimmer that starts slightly wrong
 - A choice of long ground lead or short ground spring. The spring reaches only the small ground pad beside each test point
 
-The keyboard path is a menu on each tip and clip that lists the test points and lights up the one in focus. A touch on the probe switches opens a larger copy of them.
+The keyboard path is a menu on each tip and clip that lists the test points and lights up the one in focus. A touch on the probe switches opens a larger copy of them. A finger on a probe never scrolls the page.
 
 The scope panel has a 1 kHz square wave terminal and a ground terminal for compensation.
 
@@ -342,7 +342,7 @@ Keep `signals`, `circuit`, `scope` and `challenges` free of page code so unit te
 | 6 | Measurements, cursors, acquisition modes and math. Done | Readings match known signals within the expected resolution |
 | 7 | FFT and pulse width trigger. Done | The hidden tone and the rare glitch can both be found |
 | 8 | Challenges and help. Done | All ten can be solved from the front panel alone |
-| 9 | Touch, keyboard, speed and publishing. Done except for the browser tests, which need Playwright | Browser tests pass in Chromium and WebKit |
+| 9 | Touch, keyboard, speed and publishing. Done | Browser tests pass in Chromium and WebKit |
 
 Step 1 comes first because the look and feel carry the most risk. It needs no build tools.
 
@@ -360,6 +360,9 @@ Step 1 comes first because the look and feel carry the most risk. It needs no bu
 - A challenge answer read through an untrimmed probe gets the compensation hint
 - Each challenge is solvable for 1000 random draws, using readings from the simulated scope. `pnpm test` tries 25. Set `DRAWS` to 1000 before a release
 - The highest and lowest value of every test point match a dense look at its signal
+- `pnpm test:browser` builds the page and works it by mouse in Chromium and by touch in WebKit. WebKit drags use the mouse, and one Chromium test drags with a real touch
+
+Check finger dragging, speed and the screen reader text on a real iPad. WebKit on Windows is close to Safari but not the same, and it paints much slower.
 
 ## Tools
 
@@ -367,15 +370,14 @@ Step 1 comes first because the look and feel carry the most risk. It needs no bu
 |---|---|---|---|
 | Node 24.22.3 | Installed | Steps 2 to 9 | Free, MIT |
 | pnpm 11.25.0 | Installed | Steps 2 to 9 | Free, MIT |
-| Playwright WebKit | Suggested | Safari and iPad checks in step 9 | Free, open source |
+| Playwright 1.66.0 | Installed with Chromium and WebKit | Browser tests in step 9 | Free, Apache 2.0 |
 | Git for Windows | Suggested | Commits from the command line | Free, GPL 2 |
 | ngspice | Optional | Independent check of the circuit models in step 2 | Free, mostly BSD |
 
 The publishing workflow runs only when started by hand from the Actions tab. Change its trigger to every push once the site is public.
 
-Fallbacks without the last three:
+Fallbacks without the last two:
 
-- Chromium alone, with a manual check on an iPad
 - GitHub Desktop for commits
 - Brute force integration inside the unit tests
 

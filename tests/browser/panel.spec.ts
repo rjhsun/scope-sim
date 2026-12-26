@@ -1,0 +1,248 @@
+import { addPeakToPeak, center, connect, dial, drag, expect, hand, key, peakToPeak, press, screen, test } from './page';
+
+const TIME = 'Time per division';
+
+test('starts with a steady sine', async ({ page }) => {
+  await expect(screen(page)).toHaveText(/^Triggered\. 100.µs per division\. Channel 1 at 500.mV per division, DC coupling, 10x probe\./);
+});
+
+test('fits the window, and every challenge fits its card', async ({ page }) => {
+  const { width, height } = page.viewportSize()!;
+  const stage = (await page.locator('#stage').boundingBox())!;
+  expect(stage.x).toBeGreaterThanOrEqual(0);
+  expect(stage.y).toBeGreaterThanOrEqual(0);
+  expect(stage.x + stage.width).toBeLessThanOrEqual(width);
+  expect(stage.y + stage.height).toBeLessThanOrEqual(height);
+  expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([width, height]);
+
+  const card = page.locator('#challenge');
+  const hidden = () => card.evaluate((each) => each.scrollHeight - each.clientHeight);
+  expect(await hidden(), 'Start here').toBe(0);
+  for (let i = 0; i < 10; i++) {
+    await page.locator('#challenge-pick').selectOption(String(i));
+    expect(await hidden(), `challenge ${i + 1}`).toBe(0);
+    await press(card.getByRole('button', { name: 'Show answer' }));
+    await expect(card.getByText('One good setup.')).toBeVisible();
+    expect(await hidden(), `answer ${i + 1}`).toBe(0);
+  }
+});
+
+test('knobs turn by drag and arrow keys, and push by press and Enter', async ({ page }) => {
+  const knob = dial(page, TIME);
+  const from = await center(knob);
+  await drag(page, from, { x: from.x, y: from.y - 20 });
+  await expect(knob).toHaveAttribute('aria-valuetext', /^50\.0.µs/);
+  await knob.press('ArrowDown');
+  await expect(knob).toHaveAttribute('aria-valuetext', /^100.µs/);
+  await press(knob);
+  await expect(page.locator('#toast')).toHaveText('Fine time scale');
+  await knob.press('Enter');
+  await expect(page.locator('#toast')).toHaveText('Coarse time scale');
+});
+
+test('the wheel turns a knob and does not scroll the page', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'A tablet has no wheel');
+  await page.evaluate(() => addEventListener('wheel', (event) => { document.body.dataset.kept = String(event.defaultPrevented); }));
+  await dial(page, TIME).hover();
+  await page.mouse.wheel(0, -100);
+  await expect(dial(page, TIME)).toHaveAttribute('aria-valuetext', /^50\.0.µs/);
+  await expect(page.locator('body')).toHaveAttribute('data-kept', 'true');
+});
+
+test('a dragged tip reads its new point', async ({ page }) => {
+  await addPeakToPeak(page);
+  // The untrimmed probe shifts the reading by a few percent.
+  await expect.poll(() => peakToPeak(page)).toBeGreaterThan(1.7);
+  expect(await peakToPeak(page)).toBeLessThan(2.4);
+
+  await drag(page, await center(page.locator('#tp-f-in')), await center(page.locator('#tp-f-buf')));
+  await expect(hand(page, 'Probe 1 tip')).toHaveAttribute('aria-label', 'Probe 1 tip, Buffer out');
+  await press(key(page, 'Auto Scale'));
+  await expect.poll(() => peakToPeak(page)).toBeGreaterThan(3.4);
+  expect(await peakToPeak(page)).toBeLessThan(4.8);
+});
+
+test('a press on a tip lists the points', async ({ page }) => {
+  // The body of the probe lies between its tip and its cable.
+  const stage = (await page.locator('#stage').boundingBox())!;
+  const scale = stage.width / await page.locator('#stage').evaluate((each: HTMLElement) => each.offsetWidth);
+  const [x, y] = [stage.x + 673 * scale, stage.y + 572 * scale];
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
+  const list = page.locator('#tp-menu');
+  await expect(list).toContainText('Probe 2 tip');
+  await press(list.getByRole('menuitem', { name: 'RC out', exact: true }));
+  await expect(list).toBeHidden();
+  await expect(hand(page, 'Probe 2 tip')).toHaveAttribute('aria-label', 'Probe 2 tip, RC out');
+});
+
+test('a tap on the probe switches opens a larger copy', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'A mouse works the small switches directly');
+  await page.getByRole('button', { name: 'Probe 1 switch, 10x' }).tap();
+  const copy = page.getByRole('dialog', { name: 'Probe 1' });
+  await expect(copy).toBeVisible();
+  // The first tap must not also work the small switch.
+  await expect(copy.getByRole('button', { name: '10x' })).toHaveAttribute('aria-pressed', 'true');
+  await copy.getByRole('button', { name: '1x', exact: true }).tap();
+  await copy.getByRole('button', { name: 'Spring' }).tap();
+  await expect(page.getByRole('button', { name: 'Probe 1 switch, 1x' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Probe 1 ground, short spring' })).toBeVisible();
+  await page.locator('#screen').tap();
+  await expect(copy).toBeHidden();
+});
+
+test('the run keys and setups work', async ({ page }) => {
+  const run = key(page, 'Run / Stop');
+  await press(run);
+  await expect(screen(page)).toHaveText(/^Stopped\./);
+  await press(run);
+  await expect(screen(page)).toHaveText(/^Triggered\./);
+  await press(key(page, 'Single'));
+  await expect(screen(page)).toHaveText(/^Stopped\./);
+  await press(key(page, 'Default Setup'));
+  await expect(screen(page)).toHaveText(/Channel 1 at 1\.00.V per division, DC coupling, 1x probe/);
+  await press(key(page, 'Auto Scale'));
+  await expect(screen(page)).toHaveText(/^Triggered\. .*Channel 1 at (20|50)\.0.mV per division/);
+});
+
+test('the number and arrow keys work the softkeys', async ({ page }) => {
+  await page.keyboard.press('1');
+  await expect(page.getByRole('button', { name: 'Channel 1 Coupling, AC' })).toBeVisible();
+
+  const menu = key(page, 'Menu');
+  await menu.press('Enter');
+  await page.keyboard.press('3');
+  const list = page.locator('#pop');
+  await expect(list.getByRole('menuitemradio', { name: 'Rising' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Trigger Slope, Falling' })).toBeVisible();
+  await expect(menu).toBeFocused();
+
+  await page.keyboard.press('3');
+  await expect(list).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+  await expect(menu).toBeFocused();
+});
+
+test('Undo works by button and by Ctrl+Z', async ({ page }) => {
+  const ratio = (value: string) => page.getByRole('button', { name: `Channel 1 Probe, ${value}`, exact: true });
+  for (const undo of [() => press(page.locator('#undo button')), () => page.keyboard.press('Control+z')]) {
+    await press(key(page, 'Default Setup'));
+    await expect(ratio('1x')).toBeVisible();
+    await undo();
+    await expect(ratio('10x')).toBeVisible();
+    await expect(page.locator('#undo')).toBeHidden();
+  }
+});
+
+test('a short names both clips until the board is reset', async ({ page }) => {
+  await press(page.locator('#tabs').getByRole('button', { name: 'Power' }));
+  await connect(page, 'Probe 1 ground clip', 'GND 1');
+  await connect(page, 'Probe 2 ground clip', '5 V rail');
+  const fault = page.locator('#fault');
+  await expect(fault).toContainText('Clip 2 on 5 V rail and clip 1 on GND 1 meet in the scope.');
+  await expect(page.locator('.point.guilty')).toHaveCount(2);
+  await press(fault.getByRole('button', { name: 'Reset board' }));
+  await expect(fault).toBeHidden();
+  await expect(page.locator('.point.guilty')).toHaveCount(0);
+  await expect(hand(page, 'Probe 2 ground clip')).toHaveAttribute('aria-label', 'Probe 2 ground clip, not connected');
+});
+
+test('challenge 1 can be solved by following its hints', async ({ page }) => {
+  const card = page.locator('#challenge');
+  const verdict = page.locator('#verdict');
+  const check = card.getByRole('button', { name: 'Check' });
+  await page.locator('#challenge-pick').selectOption('0');
+  await press(check);
+  await expect(verdict).toHaveText('Connect the tip of probe 1 to the 1 kHz terminal first.');
+  await connect(page, 'Probe 1 tip', 'Scope 1 kHz');
+  await connect(page, 'Probe 1 ground clip', 'Scope GND');
+  const screw = dial(page, 'Probe 1 compensation screw');
+  await expect(async () => {
+    await check.press('Enter');
+    const hint = await verdict.textContent();
+    if (hint?.endsWith('down.')) await screw.press('ArrowDown');
+    if (hint?.endsWith('up.')) await screw.press('ArrowUp');
+    expect(hint).toBe('Correct.');
+  }).toPass({ intervals: [20], timeout: 20_000 });
+  await expect(page.locator('#challenge-pick option').nth(1)).toHaveText('1. Compensate a probe ✓');
+});
+
+test('a wrong answer gets a hint that clears with the next change', async ({ page }) => {
+  await page.locator('#challenge-pick').selectOption('1');
+  const card = page.locator('#challenge');
+  const inputs = card.locator('input');
+  await card.locator('form select').selectOption('Sine');
+  for (const input of await inputs.all()) await input.fill('1');
+  await press(card.getByRole('button', { name: 'Check' }));
+  await expect(page.locator('#verdict')).toHaveText(/^Check the (shape|frequency)\./);
+  await expect(card.locator('[aria-invalid="true"]')).toHaveCount(1);
+  await card.locator('[aria-invalid="true"]').evaluate((each) => each.dispatchEvent(new Event('input', { bubbles: true })));
+  await expect(page.locator('#verdict')).toHaveText('');
+});
+
+test('Help fits and closes', async ({ page }) => {
+  await press(key(page, 'Help'));
+  const help = page.getByRole('dialog', { name: 'Help' });
+  await expect(help).toBeVisible();
+  expect(await help.evaluate((each) => each.scrollHeight - each.clientHeight)).toBe(0);
+  await expect(help).toBeInViewport({ ratio: 1 });
+  await press(help.getByRole('button', { name: 'Close' }));
+  await expect(help).toBeHidden();
+});
+
+test('Light/Dark switches the theme and keeps it after a reload', async ({ page }) => {
+  const paint = () => page.evaluate(() => getComputedStyle(document.querySelector('#challenge')!).backgroundColor);
+  const before = await paint();
+  await press(key(page, 'Light/Dark'));
+  const after = await paint();
+  expect(after).not.toBe(before);
+  await page.reload();
+  expect(await paint()).toBe(after);
+});
+
+test('the screen keeps moving with four channels on', async ({ page, browserName }) => {
+  await connect(page, 'Probe 2 tip', 'RC out');
+  await connect(page, 'Probe 3 tip', 'Buffer out');
+  await connect(page, 'Probe 4 tip', 'Divider');
+  for (const i of [2, 3, 4]) await press(key(page, `Channel ${i}`));
+  await expect(screen(page)).toHaveText(/Channel 4 at/);
+  // Noise makes every new picture differ. This looks for a stall, not for an exact speed.
+  const pictures = await page.evaluate(() => new Promise<number>((done) => {
+    const small = Object.assign(document.createElement('canvas'), { width: 120, height: 80 });
+    const pen = small.getContext('2d', { willReadFrequently: true })!;
+    const [end, seen] = [performance.now() + 3000, new Set<string>()];
+    const look = (now: number) => {
+      pen.drawImage(document.querySelector<HTMLCanvasElement>('#screen')!, 0, 0, 120, 80);
+      seen.add(pen.getImageData(0, 0, 120, 80).data.join());
+      if (now < end) requestAnimationFrame(look); else done(seen.size);
+    };
+    requestAnimationFrame(look);
+  }));
+  // WebKit paints in software on Windows, at about 5 pictures a second.
+  expect(pictures).toBeGreaterThan(browserName === 'webkit' ? 5 : 15);
+});
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true });
+
+  test('a knob and a tip follow a drag', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium can send real touch drags');
+    const session = await page.context().newCDPSession(page);
+    const slide = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+      for (let i = 1; i <= 12; i++) {
+        const at = { x: from.x + ((to.x - from.x) * i) / 12, y: from.y + ((to.y - from.y) * i) / 12 };
+        await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at] });
+      }
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const knob = dial(page, TIME);
+    const from = await center(knob);
+    await slide(from, { x: from.x, y: from.y - 20 });
+    await expect(knob).toHaveAttribute('aria-valuetext', /^50\.0.µs/);
+    await slide(await center(page.locator('#tp-f-in')), await center(page.locator('#tp-f-buf')));
+    await expect(hand(page, 'Probe 1 tip')).toHaveAttribute('aria-label', 'Probe 1 tip, Buffer out');
+  });
+});
