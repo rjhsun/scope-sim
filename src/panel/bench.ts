@@ -1,4 +1,4 @@
-import { groundPoint, resetBoard, shortOn } from '../bench/bench';
+import { resetBoard, shortOn } from '../bench/bench';
 import type { Bench, Contact } from '../bench/bench';
 import { BOARDS, BOARD_NAMES, TERMINALS, pointAt } from '../bench/boards';
 import type { BoardName, Point } from '../bench/boards';
@@ -50,9 +50,8 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
 
   // -------------------------------------------------------------- Points
 
+  /** Where a tip or a clip can go. */
   const points = (): readonly Point[] => [...BOARDS[bench.board], ...TERMINALS];
-  /** Where a tip or a clip can go. The small pads are for ground springs only. */
-  const targets = () => points().filter(({ pad }) => !pad);
   function spotOf({ place, at: [x, y] }: Point): Spot {
     if (place === 'Scope') return { x, y };
     const { pcb, generator } = LAYOUTS[layout];
@@ -82,22 +81,22 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     // Names and values lie above the probes, so cables and clips never hide them.
     const values = svg('g', { transform: `translate(${x} ${y})` });
     values.append(...board.querySelectorAll('.value'));
-    $('layer-names').replaceChildren(values, ...targets().map((point) => {
+    $('layer-names').replaceChildren(values, ...points().map((point) => {
       const { x: cx, y: cy } = spotOf(point);
       return svg('text', { class: point.place === bench.board ? 'name' : 'name off-board', x: cx, y: cy + 24 }, point.name);
     }));
     $('layer-points').replaceChildren(...points().map((point) => {
       const { x: cx, y: cy } = spotOf(point);
-      const { id, node, pad } = point;
+      const { id, node } = point;
       const guilty = bench.shorted !== null && [bench.shorted.live.point, bench.shorted.other.point].includes(id);
       const type = `point${node === 'gnd' ? ' ground' : ''}${guilty ? ' guilty' : ''}`;
-      return svg('g', { class: type, id: `tp-${id}`, transform: `translate(${cx} ${cy})` }, pad ? '<circle r="5"/><circle r="1.800"/>' : '<circle r="10"/><circle r="4"/>');
+      return svg('g', { class: type, id: `tp-${id}`, transform: `translate(${cx} ${cy})` }, '<circle r="10"/><circle r="4"/>');
     }));
     const fault = $('fault');
     // Beside or above the board, so both clips stay in view.
     Object.assign(fault.style, layout === 'wide' ? { left: '578px', top: '602px', width: '424px' } : { left: `${x}px`, top: `${y - 42}px`, width: `${PCB.w}px` });
     if (bench.shorted) {
-      const say = ({ probe, point }: Contact) => `${bench.probes[probe]!.spring ? 'spring' : 'clip'} ${probe < 4 ? probe + 1 : 'EXT'} on ${pointAt(point).name}`;
+      const say = ({ probe, point }: Contact) => `clip ${probe < 4 ? probe + 1 : 'EXT'} on ${pointAt(point).name}`;
       const text = `${say(bench.shorted.live)} and ${say(bench.shorted.other)} meet in the scope. The board shut down.`;
       fault.querySelector('p')!.textContent = text[0]!.toUpperCase() + text.slice(1);
     }
@@ -123,7 +122,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     resetBoard(bench);
     update();
     // The button is gone, so go to the clip that came off.
-    if (off !== undefined) hands[off]![bench.probes[off]!.spring ? 'tip' : 'clip'].focus({ preventScroll: true });
+    if (off !== undefined) hands[off]!.clip.focus({ preventScroll: true });
   });
 
   function chooseBoard(name: BoardName): void {
@@ -150,8 +149,8 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     return tip === null ? loose[i]!.tip ?? home(i) : spotOf(pointAt(tip));
   }
   function clipSpot(i: number): Spot {
-    const id = groundPoint(bench.probes[i]!);
-    if (id !== null) return spotOf(pointAt(id));
+    const { clip } = bench.probes[i]!;
+    if (clip !== null) return spotOf(pointAt(clip));
     const lying = loose[i]!.clip;
     if (lying) return lying;
     const tip = tipSpot(i);
@@ -219,14 +218,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
       }
       clip.setAttribute('transform', `translate(${c.x} ${c.y}) rotate(${turned(cx, cy)})`);
       const end = { x: c.x + cx * 20, y: c.y + cy * 20 };
-      let ground = `M${root.x} ${root.y}Q${(root.x + end.x) / 2} ${(root.y + end.y) / 2 + 10 + length * 0.12} ${end.x} ${end.y}`;
-      if (probe.spring) {
-        // A stiff wire beside the tip. Its point rests on the pad, or hangs free.
-        const foot = groundPoint(probe) ? c : { x: p.x + dx * 6 + dy * 13, y: p.y + dy * 6 - dx * 13 };
-        ground = `M${root.x} ${root.y}L${foot.x + dx * 20} ${foot.y + dy * 20}L${foot.x} ${foot.y}`;
-      }
-      clip.style.display = probe.spring ? 'none' : '';
-      lead.setAttribute('class', probe.spring ? 'lead spring' : 'lead');
+      const ground = `M${root.x} ${root.y}Q${(root.x + end.x) / 2} ${(root.y + end.y) / 2 + 10 + length * 0.12} ${end.x} ${end.y}`;
       for (const line of [edge, lead]) line.setAttribute('d', ground);
       const say = (id: string | null) => (id === null ? 'not connected' : title(pointAt(id)));
       tip.setAttribute('aria-label', `${PROBE_NAMES[i]} tip, ${say(probe.tip)}`);
@@ -260,7 +252,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
       grip.moved = true;
       const { w, h } = LAYOUTS[layout];
       const at = { x: clamp(spot.x + grip.dx, 4, w - 4), y: clamp(spot.y + grip.dy, 4, h - 6) };
-      const [close] = targets().map((point) => {
+      const [close] = points().map((point) => {
         const { x, y } = spotOf(point);
         return { point, gap: Math.hypot(x - at.x, y - at.y) };
       }).sort((a, b) => a.gap - b.gap);
@@ -319,8 +311,8 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
       if (point && point.id === bench.probes[i]![part]) { item.classList.add('on'); item.ariaCurrent = 'true'; }
       return item;
     };
-    const grounds = targets().filter(({ node }) => node === 'gnd');
-    const signals = targets().filter(({ node }) => node !== 'gnd');
+    const grounds = points().filter(({ node }) => node === 'gnd');
+    const signals = points().filter(({ node }) => node !== 'gnd');
     const items = [add('Disconnect', null), ...(part === 'tip' ? [...signals, ...grounds] : [...grounds, ...signals]).map((point) => add(title(point), point))];
     const heading = `${PROBE_NAMES[i]} ${part === 'tip' ? 'tip' : 'ground clip'}`;
     list.replaceChildren(el('h3', { role: 'presentation' }, heading), el('div', { role: 'presentation' }, ...items));
@@ -350,11 +342,6 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
 
   buildTags(bench, {
     changed,
-    setSpring: (i, spring) => {
-      Object.assign(bench.probes[i]!, { spring, clip: null });
-      loose[i]!.clip = null;
-      update();
-    },
     height: () => LAYOUTS[layout].h,
     closeList: close,
   });

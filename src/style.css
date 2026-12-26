@@ -33,7 +33,7 @@ button { cursor: pointer; }
 .card button, .card select, .card input, #fault button {
   font-size: 13px; padding: 4px 10px; border: 1px solid var(--edge); border-radius: 6px; background: var(--page);
 }
-dialog button:hover, .card button:hover { background: var(--inset); }
+.card button:hover { background: var(--inset); }
 .small-screen { display: none; padding: 4px 12px; font-size: 13px; color: var(--caution); flex: none; }
 .small .small-screen { display: block; }
 
@@ -41,11 +41,5 @@ dialog button:hover, .card button:hover { background: var(--inset); }
 #fit { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 /* A quick double tap must not zoom, and a long press must not open a menu. */
 #stage { position: absolute; transform-origin: 0 0; user-select: none; -webkit-user-select: none; touch-action: manipulation; -webkit-touch-callout: none; }
-
-/* Help grows with the scope. */
-dialog { width: min(31em, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 16px); border: 1px solid var(--edge); border-radius: 10px; background: var(--page); color: var(--ink); font-size: calc(14px * var(--zoom, 1)); }
-dialog button { padding: .25em .75em; border: 1px solid var(--edge); border-radius: 6px; background: var(--page); }
-dialog form { display: flex; justify-content: space-between; align-items: center; }
-dialog h2 { font-size: 1.3em; } dialog h3 { margin: .8em 0 .15em; font-size: 1em; } dialog ul, dialog ol { margin: 0; padding-left: 1.4em; }
 
 .failure { padding: 6px 12px; background: #3a1216; color: #fff; font-size: 14px; flex: none; }

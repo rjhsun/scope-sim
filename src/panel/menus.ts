@@ -34,14 +34,16 @@ interface Dial {
 /** A softkey that acts at once. */
 interface Action {
   label: string;
-  text: () => string;
+  text?: () => string;
   press: () => void;
+  /** Whether what the softkey shows is on the screen now. */
+  on?: () => boolean;
 }
 type Item = Choice | Dial | Action;
 
 const isChoice = (item: Item | undefined): item is Choice => item !== undefined && 'names' in item;
 const isAction = (item: Item | undefined): item is Action => item !== undefined && 'press' in item;
-const textOf = (item: Item) => (isChoice(item) ? item.names[item.index()]! : item.text());
+const textOf = (item: Item) => (isChoice(item) ? item.names[item.index()]! : item.text?.() ?? '');
 
 /** A choice that sets one property. */
 function field<T extends object, K extends keyof T>(label: string, object: T, name: K, options: readonly T[K][], names: readonly string[] = options.map(String)): Choice {
@@ -62,14 +64,25 @@ const MATH_LIMITS = [1e-3, 1e3] as const;
 /** Softkeys in one page of a menu. A longer menu keeps the last one for its next page. */
 const KEYS = 6;
 
+const HELP = ['Knobs', 'Keys', 'Probes'];
+
+export interface PageActions {
+  isDark: () => boolean;
+  setDark: (dark: boolean) => void;
+  /** Bring the scope and the bench back to the start. */
+  reset: () => void;
+}
+
 /** Build the softkeys and the Entry knob. The result opens a menu. */
-export function buildMenus(state: PanelState, changed: () => void): (menu: Menu) => void {
+export function buildMenus(state: PanelState, changed: () => void, { isDark, setDark, reset }: PageActions): (menu: Menu) => void {
   const pop = $('pop');
   /** What had the focus before the list took it. */
   let origin: HTMLElement | null = null;
   /** The softkey that Entry adjusts. */
   let active: number | null = null;
   let page = 0;
+  /** The part of Help on show. */
+  let topic = 0;
   let timer = 0;
   /** What the Measure menu adds next. */
   const next: { source: number; type: MeasureType; to: number } = { source: 0, type: 'Frequency', to: 1 };
@@ -101,7 +114,7 @@ export function buildMenus(state: PanelState, changed: () => void): (menu: Menu)
     },
   });
 
-  function itemsOf(): Item[] {
+  function itemsOf(): (Item | undefined)[] {
     const { settings, menu } = state;
     const { trigger, channels, math, acquire, cursors, display } = settings;
     if (typeof menu === 'number') {
@@ -176,6 +189,21 @@ export function buildMenus(state: PanelState, changed: () => void): (menu: Menu)
       case 'display': return [
         { label: 'Trace', text: () => `${display.trace}%`, turn: (n) => { display.trace = clamp(display.trace + 5 * n, 10, 100); } },
         { label: 'Grid', text: () => `${display.grid}%`, turn: (n) => { display.grid = clamp(display.grid + 5 * n, 0, 100); } },
+      ];
+      case 'utility': return [
+        { label: 'Help', text: () => 'Controls', press: () => { topic = 0; open('help'); } },
+        { label: 'Theme', names: ['Light', 'Dark'], index: () => Number(isDark()), pick: (i) => setDark(i === 1) },
+        { label: 'Reset', text: () => 'Everything', press: () => open('reset') },
+      ];
+      case 'help': return [
+        ...HELP.map((label, i) => ({ label, on: () => topic === i, press: () => { topic = i; } })),
+        undefined, undefined,
+        { label: 'Back', press: () => open('utility') },
+      ];
+      // The third softkey stays empty, so a double press on Reset does not confirm it.
+      case 'reset': return [
+        { label: 'Reset', press: reset },
+        { label: 'Cancel', press: () => open('utility') },
       ];
     }
   }
@@ -255,6 +283,7 @@ export function buildMenus(state: PanelState, changed: () => void): (menu: Menu)
     return items[active];
   };
   const turn = (steps: number) => {
+    if (state.menu === 'help') { topic = clamp(topic + Math.sign(steps), 0, HELP.length - 1); return; }
     const item = current();
     if (!item || isAction(item)) return;
     if (isChoice(item)) {
@@ -278,27 +307,38 @@ export function buildMenus(state: PanelState, changed: () => void): (menu: Menu)
     const items = keys();
     labels.forEach(({ label, name, value, soft }, i) => {
       const item = items[i];
-      label.className = item ? (active === i ? 'active' : '') : 'none';
+      const on = isAction(item) ? item.on?.() : undefined;
+      // A softkey without a value shows its name in the larger type.
+      const text = item ? textOf(item) : '';
+      label.className = item ? (active === i || on ? 'active' : '') : 'none';
       label.disabled = !item;
-      name.textContent = item?.label ?? '';
-      value.textContent = item ? textOf(item) : '';
+      name.textContent = text && item ? item.label : '';
+      value.textContent = text || (item?.label ?? '');
       soft.tabIndex = item ? 0 : -1;
       soft.ariaDisabled = String(!item);
-      soft.ariaLabel = item ? `${menuName(state.menu)} ${item.label}, ${textOf(item)}` : `Softkey ${i + 1}, unused`;
+      soft.ariaPressed = on === undefined ? null : String(on);
+      soft.ariaLabel = item ? `${menuName(state.menu)} ${item.label}${text && `, ${text}`}` : `Softkey ${i + 1}, unused`;
     });
+    $('help').hidden = state.menu !== 'help';
+    [...$('help').children].forEach((each, i) => { (each as HTMLElement).hidden = i !== topic; });
+    $('confirm').hidden = state.menu !== 'reset';
   });
   document.addEventListener('pointerdown', ({ target }) => {
     if (!(target instanceof Element && target.closest('#pop, #soft-keys, #soft-labels, #g-entry'))) hide();
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') hide();
+    if (event.key === 'Escape') {
+      const elsewhere = event.target instanceof Element && event.target.closest('#tp-menu, #probe-panel');
+      if (pop.hidden && !elsewhere && (state.menu === 'help' || state.menu === 'reset')) { open('utility'); refresh(); }
+      hide();
+    }
     // The number keys press the softkeys, except while a field takes numbers.
     const { target } = event;
-    if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]') || (target instanceof Element && target.matches('input, select, textarea'))) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || (target instanceof Element && target.matches('input, select, textarea'))) return;
     if (/^[1-6]$/.test(event.key) && !event.repeat) { press(Number(event.key) - 1); refresh(); }
   });
 
-  const slow = () => { const item = keys()[active ?? 0]; return isChoice(item) || Boolean(item && 'slow' in item && item.slow); };
+  const slow = () => { if (state.menu === 'help') return true; const item = keys()[active ?? 0]; return isChoice(item) || Boolean(item && 'slow' in item && item.slow); };
   $('g-entry').append(knob({
     name: 'Entry', size: 46, color: 'light-dark(#4b535d, #e3e8ee)', quick: true, list: slow, turn,
     push: () => {
@@ -306,15 +346,16 @@ export function buildMenus(state: PanelState, changed: () => void): (menu: Menu)
       const item = active === null ? undefined : keys()[active];
       if (item && 'push' in item) { item.push?.(); changed(); }
     },
-    text: () => { const item = keys()[active ?? 0]; return item ? `${item.label}, ${textOf(item)}` : ''; },
+    text: () => { if (state.menu === 'help') return `Help, ${HELP[topic]}`; const item = keys()[active ?? 0]; return item ? `${item.label}, ${textOf(item)}` : ''; },
   }));
 
-  return (menu) => {
+  function open(menu: Menu): void {
     // A new readout starts with the channel that was pressed last.
     if (typeof menu === 'number' && menu !== next.source) Object.assign(next, { source: menu, to: menu ? 0 : 1 });
     Object.assign(state, { menu });
     active = null;
     page = 0;
     hide();
-  };
+  }
+  return open;
 }

@@ -12,19 +12,15 @@ const MOST_TRIM = 0.4;
 /** Where the slot of a screw points, in degrees. The right place differs from probe to probe. */
 const slot = ({ probes }: Bench, i: number): number => 40 + 67 * i + probes[i]!.trim * 900;
 
-const LEAD = '<svg viewBox="0 0 18 14"><path d="M2 3c5 0 3 8 8 8s3-6 6-6"/></svg>';
-const SPRING = '<svg viewBox="0 0 18 14"><path d="M1 7h3l1.500-4 2.500 8 2.500-8 2.500 8 1.500-4h3"/></svg>';
-
 interface Actions {
   changed: () => void;
-  setSpring: (index: number, spring: boolean) => void;
   /** Height of the page in its current layout. */
   height: () => number;
   closeList: () => void;
 }
 
-/** The switch, screw and ground of every probe. They are small, so a touch opens a larger copy. */
-export function buildTags(bench: Bench, { changed, setSpring, height, closeList }: Actions): void {
+/** The switch and the screw of every probe. They are small, so a touch opens a larger copy. */
+export function buildTags(bench: Bench, { changed, height, closeList }: Actions): void {
   const setTen = (i: number, ten: boolean) => { bench.probes[i]!.ten = ten; changed(); refresh(); };
   const screw = (which: () => number, size: number, name: string) => {
     const made = knob({
@@ -51,7 +47,6 @@ export function buildTags(bench: Bench, { changed, setSpring, height, closeList 
   const heading = el('h3');
   panel.append(heading,
     pair('Switch', () => bench.probes[shown]!.ten, (value) => setTen(shown, value), ['1x', '10x']),
-    pair('Ground', () => bench.probes[shown]!.spring, (value) => setSpring(shown, value), ['Lead', 'Spring']),
     el('div', { className: 'pair' }, 'Compensation', screw(() => shown, 44, 'Compensation screw')));
   panel.addEventListener('keydown', (event) => { if (event.key === 'Escape') panel.hidden = true; });
   watch(() => { heading.textContent = panel.ariaLabel = PROBE_NAMES[shown]!; });
@@ -69,14 +64,11 @@ export function buildTags(bench: Bench, { changed, setSpring, height, closeList 
   bench.probes.forEach((_, i) => {
     const probe = () => bench.probes[i]!;
     const ratio = el('button', { type: 'button', onclick: () => setTen(i, !probe().ten) });
-    const lead = el('button', { type: 'button', onclick: () => setSpring(i, !probe().spring) });
     watch(() => {
       ratio.textContent = probe().ten ? '10x' : '1x';
       ratio.title = ratio.ariaLabel = `${PROBE_NAMES[i]} switch, ${ratio.textContent}`;
-      lead.innerHTML = probe().spring ? SPRING : LEAD;
-      lead.title = lead.ariaLabel = `${PROBE_NAMES[i]} ground, ${probe().spring ? 'short spring' : 'long lead'}`;
     });
-    const tag = el('div', { className: 'tag', style: `left:${columnX(i) - 42 - 435}px;--ring:${COLORS[i]}` }, ratio, screw(() => i, 18, `${PROBE_NAMES[i]} compensation screw`), lead);
+    const tag = el('div', { className: 'tag', style: `left:${columnX(i) - 31 - 435}px;--ring:${COLORS[i]}` }, ratio, screw(() => i, 20, `${PROBE_NAMES[i]} compensation screw`));
     let touched = false;
     tag.addEventListener('pointerdown', (event) => { touched = event.pointerType === 'touch'; if (touched) event.stopPropagation(); }, true);
     tag.addEventListener('click', (event) => { if (touched) { event.stopPropagation(); open(i); touched = false; } }, true);

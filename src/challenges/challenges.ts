@@ -53,7 +53,7 @@ function burst(random: Random): string {
 /** Ripple as a good probe shows it with the bandwidth limit on. */
 function rippleOf(unknowns: Unknowns): number {
   const bench: Bench = { ...startBench(), board: 'Power', unknowns };
-  bench.probes = bench.probes.map((probe, i) => ({ ...probe, ten: false, trim: 0, spring: true, tip: i ? null : 'p-rail', clip: null }));
+  bench.probes = bench.probes.map((probe, i) => ({ ...probe, ten: false, trim: 0, tip: i ? null : 'p-rail', clip: i ? null : 'p-g3' }));
   const [low, high] = extremes(inputsFor(bench, [{ coupling: 'AC', limit: true, invert: false }])[0]!, instant(0));
   return high - low;
 }
@@ -96,8 +96,8 @@ export const CHALLENGES: readonly Challenge[] = [
         fields: [
           { label: 'Shape', unit: '', truth: SHAPES[shape], room: 0, example: 'Sine', options: Object.values(SHAPES), advice: 'Check the shape. Show two or three cycles.' },
           field('Frequency', 'Hz', freq, { example: '1.5k', advice: 'Check the frequency. Show at least one full cycle.' }),
-          // Noise adds a little to every peak to peak reading, and a long ground lead makes edges ring.
-          field('Peak to peak', 'V', ampl, { example: '500m', room: (shape === 'square' ? 0.12 : 0.08) * ampl, peaksAt: 'm-a', advice: 'Check the peak to peak voltage. Fill most of the screen, with AC coupling if needed.' }),
+          // Noise adds a little to every peak to peak reading.
+          field('Peak to peak', 'V', ampl, { example: '500m', room: 0.08 * ampl, peaksAt: 'm-a', advice: 'Check the peak to peak voltage. Fill most of the screen, with AC coupling if needed.' }),
           field('Offset', 'V', offset, { example: '200m', room: 0.05 * Math.abs(offset) + 0.04 * ampl, steady: true, advice: 'Check the offset. Use DC coupling and read the mean.' }),
         ],
         setup: 'Compensated 10x probe, tip on A, clip on a GND. Press Auto Scale. Measure frequency, peak to peak and mean. Use AC coupling to fill the screen with a small wave.',
@@ -113,8 +113,8 @@ export const CHALLENGES: readonly Challenge[] = [
       return {
         text: 'Measure the peak to peak ripple on the 5 V rail. Turn on the 20 MHz limit.',
         unknowns,
-        fields: [field('Ripple', 'V', ripple, { example: '50m', room: 0.12 * ripple, peaksAt: 'p-rail', advice: 'Check the ripple. Use AC coupling and the smallest scale that fits. A 1x probe shows less noise, and the ground spring picks up less of the switcher.' })],
-        setup: '1x probe with the ground spring, AC coupling, 20 MHz limit on, 5 µs/div. Add averaging and measure peak to peak.',
+        fields: [field('Ripple', 'V', ripple, { example: '50m', room: 0.12 * ripple, peaksAt: 'p-rail', advice: 'Check the ripple. Use AC coupling and the smallest scale that fits. A 1x probe shows less noise.' })],
+        setup: '1x probe, AC coupling, 20 MHz limit on, 5 µs/div. Add averaging and measure peak to peak.',
       };
     },
   },
@@ -127,7 +127,7 @@ export const CHALLENGES: readonly Challenge[] = [
         text: 'Measure the rise time of PWM.',
         unknowns: { rise },
         fields: [field('Rise time', 's', rise, { example: '50n', room: 0.07 * rise, advice: 'Check the rise time. Spread one rising edge over a few divisions. Time it from 10 to 90 percent.' })],
-        setup: 'Tip on PWM, 10x probe with the ground spring, 1 V/div, rising edge at 1.65 V. Turn the time knob until the edge covers two divisions or more. Measure rise time.',
+        setup: 'Tip on PWM, 10x probe, 1 V/div, rising edge at 1.65 V. Turn the time knob until the edge covers two divisions or more. Measure rise time.',
       };
     },
   },
@@ -184,7 +184,7 @@ export const CHALLENGES: readonly Challenge[] = [
         text: 'Ready carries a short extra pulse once in 199 cycles. Measure its width.',
         unknowns: { glitch },
         fields: [field('Width', 's', glitch, { example: '50n', room: Math.max(0.05 * glitch, 2.5e-9), advice: 'Check the width. Trigger on pulses shorter than 200 ns and measure at half height.' })],
-        setup: '1 V/div. Pulse width trigger, positive, shorter than 200 ns, at 1.65 V. Use Normal mode, 50 ns/div and the ground spring. Measure + Width.',
+        setup: '1 V/div. Pulse width trigger, positive, shorter than 200 ns, at 1.65 V. Use Normal mode and 50 ns/div. Measure + Width.',
       };
     },
   },
@@ -217,7 +217,7 @@ export const CHALLENGES: readonly Challenge[] = [
         fields: [field('Frequency', 'Hz', fast, { example: '1.5k', advice: 'Check the frequency. Turn to faster time scales and watch the sample rate.' })],
         setup: '50 ns/div, where the scope takes 1 GSa/s. The frequency then stays the same on every faster scale.',
         prepare: (bench, settings) => {
-          bench.probes.forEach((probe, i) => Object.assign(probe, { spring: false, tip: i ? null : 'm-c', clip: i ? null : 'm-g3' }));
+          bench.probes.forEach((probe, i) => Object.assign(probe, { tip: i ? null : 'm-c', clip: i ? null : 'm-g3' }));
           Object.assign(settings, { tdiv: SLOW.tdiv, delay: 0, memory: 1e5 });
           settings.channels.forEach((channel, i) => { channel.on = i === 0; });
           Object.assign(settings.channels[0]!, { ratio: bench.probes[0]!.ten ? 10 : 1, scale: bench.probes[0]!.ten ? 0.05 : 0.5, pos: 0, coupling: 'DC', limit: false });

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { resetBoard, shortOn, wiringOf } from '../src/bench/bench';
 import type { Bench, BenchProbe } from '../src/bench/bench';
-import { BOARDS, TERMINALS, padOf, pointAt } from '../src/bench/boards';
+import { BOARDS, TERMINALS } from '../src/bench/boards';
 import { PushButton } from '../src/bench/button';
 import type { Push } from '../src/bench/button';
 import { BOUNCES, GLITCH } from '../src/bench/circuits';
@@ -30,35 +30,28 @@ const groundOf = (bench: Bench, index: number) => wiringOf(bench, index).ground;
 const mean = (values: Float64Array) => values.reduce((total, v) => total + v, 0) / values.length;
 
 describe('points', () => {
-  test('every id is unique, and every test point has a pad for a spring', () => {
+  test('every id is unique', () => {
     const all = [...Object.values(BOARDS).flat(), ...TERMINALS];
     expect(new Set(all.map(({ id }) => id)).size).toBe(all.length);
-    for (const { id, node, pad } of Object.values(BOARDS).flat()) if (node !== 'gnd' && !pad) expect(pointAt(padOf(id)!).node).toBe('gnd');
-    expect(padOf('gen-out')).toBeNull();
   });
 });
 
 describe('ground', () => {
   test('follows the clips on the same board', () => {
-    expect(groundOf(benchWith('Digital', { tip: 'd-clk', clip: 'd-g1' }), 0)).toBe('lead');
-    expect(groundOf(benchWith('Digital', { tip: 'd-clk', spring: true }), 0)).toBe('spring');
+    expect(groundOf(benchWith('Digital', { tip: 'd-clk', clip: 'd-g1' }), 0)).toBe('wired');
     expect(groundOf(benchWith('Digital', { tip: 'd-clk' }), 0)).toBe('floating');
-    expect(groundOf(benchWith('Digital', { tip: 'd-clk' }, { clip: 'd-g3' }), 0)).toBe('shared');
-    expect(groundOf(benchWith('Digital', { tip: 'd-clk' }, { tip: 'd-pwm', spring: true }), 0)).toBe('shared');
+    expect(groundOf(benchWith('Digital', { tip: 'd-clk' }, { clip: 'd-g3' }), 0)).toBe('wired');
     // A clip on the generator does nothing for a board that has its own supply.
     expect(groundOf(benchWith('Digital', { tip: 'd-clk', clip: 'gen-gnd' }), 0)).toBe('floating');
     // The generator cable grounds the filter board.
-    expect(groundOf(benchWith('Filter', { tip: 'f-rc' }), 0)).toBe('shared');
-    expect(groundOf(benchWith('Filter', { tip: 'f-rc', clip: 'gen-gnd' }), 0)).toBe('lead');
-    expect(groundOf(benchWith('Power', { tip: 'comp', clip: 'comp-gnd' }), 0)).toBe('lead');
-    // A spring that touches no pad leaves the tip without its own ground.
-    expect(groundOf(benchWith('Power', { tip: 'comp', spring: true }), 0)).toBe('shared');
+    expect(groundOf(benchWith('Filter', { tip: 'f-rc' }), 0)).toBe('wired');
+    expect(groundOf(benchWith('Filter', { tip: 'f-rc', clip: 'gen-gnd' }), 0)).toBe('wired');
+    expect(groundOf(benchWith('Power', { tip: 'comp', clip: 'comp-gnd' }), 0)).toBe('wired');
   });
 
   test('a short takes a supply point and a second way to earth', () => {
     expect(shortedBy(benchWith('Power', { clip: 'p-rail' }))).toBeNull();
     expect(shortedBy(benchWith('Power', { clip: 'p-rail' }, { clip: 'p-g1' }))).toBe('p-rail');
-    expect(shortedBy(benchWith('Power', { clip: 'p-rail' }, { tip: 'p-sw', spring: true }))).toBe('p-rail');
     expect(shortedBy(benchWith('Power', { clip: 'p-rail' }, { clip: 'p-sw' }))).toBe('p-sw');
     expect(shortedBy(benchWith('Power', { clip: 'p-rail' }, { clip: 'gen-gnd' }))).toBeNull();
     // Signal points sit behind enough resistance.
@@ -82,11 +75,11 @@ describe('boards', () => {
   });
 
   test('the converter makes 5 V with a small ripple, and its switch rings', () => {
-    const rail = see(benchWith('Power', { tip: 'p-rail', spring: true, ten: false }));
+    const rail = see(benchWith('Power', { tip: 'p-rail', clip: 'p-g3', ten: false }));
     expect(mean(read(rail, 1e-8, 10000))).toBeCloseTo(5, 1);
-    expect(height(benchWith('Power', { tip: 'p-rail', spring: true, ten: false }))).toBeGreaterThan(0.025);
-    expect(height(benchWith('Power', { tip: 'p-rail', spring: true, ten: false }))).toBeLessThan(0.08);
-    const [low, high] = extremes(see(benchWith('Power', { tip: 'p-sw', spring: true })), start);
+    expect(height(benchWith('Power', { tip: 'p-rail', clip: 'p-g3', ten: false }))).toBeGreaterThan(0.025);
+    expect(height(benchWith('Power', { tip: 'p-rail', clip: 'p-g3', ten: false }))).toBeLessThan(0.08);
+    const [low, high] = extremes(see(benchWith('Power', { tip: 'p-sw', clip: 'p-g2' })), start);
     expect(high * 10).toBeGreaterThan(14);
     expect(high * 10).toBeLessThan(19);
     expect(low * 10).toBeLessThan(-2);
@@ -103,7 +96,7 @@ describe('boards', () => {
   });
 
   test('the ready line glitches once in many cycles', () => {
-    const signal = see(benchWith('Digital', { tip: 'd-flag', spring: true }));
+    const signal = see(benchWith('Digital', { tip: 'd-flag', clip: 'd-g4' }));
     // One sample more than a cycle of the pattern, which is slightly slow.
     const values = read(signal, 4e-9, Math.round((GLITCH.every * 1e-6) / 4e-9) + 1);
     let rises = 0;
@@ -130,15 +123,15 @@ describe('what goes wrong', () => {
   });
 
   test('1x rounds off a fast clock', () => {
-    const fast = height(benchWith('Digital', { tip: 'd-clk', spring: true }));
+    const fast = height(benchWith('Digital', { tip: 'd-clk', clip: 'd-g1' }));
     expect(fast).toBeGreaterThan(3.2);
-    const slow = read(see(benchWith('Digital', { tip: 'd-clk', spring: true, ten: false })), 1e-10, 1000);
+    const slow = read(see(benchWith('Digital', { tip: 'd-clk', clip: 'd-g1', ten: false })), 1e-10, 1000);
     // It never settles, and takes far longer to rise.
     const riseOf = (values: Float64Array) => {
       const [low, high] = [Math.min(...values), Math.max(...values)];
       return values.filter((v) => v > low + 0.1 * (high - low) && v < low + 0.9 * (high - low)).length;
     };
-    expect(riseOf(slow)).toBeGreaterThan(5 * riseOf(read(see(benchWith('Digital', { tip: 'd-clk', spring: true })), 1e-10, 1000)));
+    expect(riseOf(slow)).toBeGreaterThan(5 * riseOf(read(see(benchWith('Digital', { tip: 'd-clk', clip: 'd-g1' })), 1e-10, 1000)));
   });
 
   test('a probe pulls the 1 MΩ divider down, more so at 1x', () => {
@@ -172,21 +165,14 @@ describe('what goes wrong', () => {
     expect(height(benchWith('Digital', { tip: 'd-g1', clip: 'd-g2' }))).toBeLessThan(1e-6);
   });
 
-  test('a long lead rings, a spring does not, and a borrowed ground is worse', () => {
-    const over = (probe: Partial<BenchProbe>, other: Partial<BenchProbe> = {}) => (height(benchWith('Digital', { tip: 'd-clk', ...probe }, other)) - 3.3) / 3.3;
-    expect(over({ clip: 'd-g1' })).toBeGreaterThan(0.2);
-    expect(over({ spring: true })).toBeLessThan(0.06);
-    expect(over({}, { clip: 'd-g1' })).toBeGreaterThan(over({ clip: 'd-g1' }));
+  test('every ground clip gives the same clean edges, and so does the clip of another probe', () => {
+    const over = (...probes: Partial<BenchProbe>[]) => (height(benchWith('Digital', ...probes)) - 3.3) / 3.3;
+    for (const clip of ['d-g1', 'd-g5']) expect(Math.abs(over({ tip: 'd-clk', clip }))).toBeLessThan(0.03);
+    expect(over({ tip: 'd-clk' }, { clip: 'd-g1' })).toBeCloseTo(over({ tip: 'd-clk', clip: 'd-g1' }), 9);
   });
 
-  test('a long lead picks up the switcher, and a spring hardly does', () => {
-    const rail = (probe: Partial<BenchProbe>) => height(benchWith('Power', { tip: 'p-rail', ...probe }));
-    expect(rail({ clip: 'p-g3' })).toBeGreaterThan(1.5 * rail({ spring: true }));
-    expect(rail({ spring: true })).toBeLessThan(0.06);
-    // A tip on ground beside its own clip shows the pickup alone.
-    expect(height(benchWith('Power', { tip: 'p-g4', clip: 'p-g3' }))).toBeGreaterThan(0.02);
-    // The Digital board has no switcher.
-    expect(height(benchWith('Digital', { tip: 'd-g1', clip: 'd-g2' }))).toBeLessThan(1e-6);
+  test('a grounded tip near the switcher reads nothing', () => {
+    expect(height(benchWith('Power', { tip: 'p-g4', clip: 'p-g3' }))).toBeLessThan(1e-6);
   });
 
   test('a shorted board goes dead until it is reset, whichever clip did it', () => {
@@ -248,7 +234,7 @@ describe('clocks', () => {
   });
 
   test('a fast clock never freezes into a flat line', () => {
-    const signal = see(benchWith('Digital', { tip: 'd-clk', spring: true }));
+    const signal = see(benchWith('Digital', { tip: 'd-clk', clip: 'd-g1' }));
     for (const step of [1e-7, 2e-7, 1e-6, 1e-5]) {
       const values = read(signal, step, Math.round(1e-2 / step));
       expect(Math.max(...values) - Math.min(...values)).toBeGreaterThan(0.2);
@@ -352,7 +338,7 @@ describe('with the scope', () => {
   });
 
   test('ripple shows at 1x with AC coupling', () => {
-    const bench = benchWith('Power', { tip: 'p-rail', spring: true, ten: false });
+    const bench = benchWith('Power', { tip: 'p-rail', clip: 'p-g3', ten: false });
     const { scope, tick } = run(bench, (s) => { s.channels[0]!.coupling = 'AC'; });
     scope.press('scale');
     const scaled = settingsOf(tick(0).scaled);

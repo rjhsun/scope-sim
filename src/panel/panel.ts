@@ -15,12 +15,9 @@ export interface PanelActions {
   open: (menu: Menu) => void;
   autoScale: () => void;
   defaultSetup: () => void;
-  resetBench: () => void;
-  theme: () => void;
-  help: () => void;
 }
 
-export function buildPanel(state: PanelState, { changed, press, open, autoScale, defaultSetup, resetBench, theme, help }: PanelActions): void {
+export function buildPanel(state: PanelState, { changed, press, open, autoScale, defaultSetup }: PanelActions): void {
   const settings = () => state.settings;
 
   // Horizontal
@@ -51,12 +48,11 @@ export function buildPanel(state: PanelState, { changed, press, open, autoScale,
   $('g-run').append(run, single, key('Auto Scale', autoScale), key('Default Setup', defaultSetup));
 
   // Tools
-  for (const name of ['measure', 'cursors', 'math', 'acquire', 'display'] as const) {
+  for (const name of ['measure', 'cursors', 'math', 'acquire', 'display', 'utility'] as const) {
     const tool = key(menuName(name), () => open(name));
-    watch(() => { tool.classList.toggle('lit', state.menu === name); });
+    watch(() => { tool.classList.toggle('lit', state.menu === name || (name === 'utility' && (state.menu === 'help' || state.menu === 'reset'))); });
     $('g-tools').append(tool);
   }
-  $('g-tools').append(key('Help', help), key('Light/Dark', theme), key('Reset Bench', resetBench));
 
   // Vertical
   for (let i = 0; i < 4; i++) {

@@ -12,10 +12,10 @@ export interface Probe {
 
 /**
  * How current returns to the board.
- * lead and spring clip next to the tip. shared goes through the scope and the ground of another probe
- * or of the generator. floating has no wire back at all.
+ * wired goes through a ground clip, or through the scope and the ground of the generator. Any such path counts as ideal.
+ * floating has no wire back at all.
  */
-export type Ground = 'lead' | 'spring' | 'shared' | 'floating';
+export type Ground = 'wired' | 'floating';
 
 export interface FrontEnd {
   coupling: 'DC' | 'AC';
@@ -23,10 +23,10 @@ export interface FrontEnd {
   limit: boolean;
 }
 
-/** Typical parts of an entry level scope and its probes, in ohms, farads, henries and hertz. */
+/** Typical parts of an entry level scope and its probes, in ohms, farads and hertz. */
 export const PARTS = {
   mains: 60,
-  /** Damps the ground wire at the tip of a 10x probe. */
+  /** A small resistor at the tip of a 10x probe. */
   tipDamping: 25,
   tipResistance: 9e6,
   tipCapacitance: 14e-12,
@@ -38,23 +38,12 @@ export const PARTS = {
   couplingCapacitance: 16e-9,
   bandwidth: 100e6,
   limitedBandwidth: 20e6,
-  /** About 10 nH for each centimeter of wire. */
-  lead: 170e-9,
-  spring: 15e-9,
-  shield: 2e-6,
-  shieldLoss: 100,
   /** An isolated supply still leaks to earth. */
   leakResistance: 50e3,
   leakCapacitance: 1e-9,
-  /** Follows how fast the switch of a converter moves. The loop of a ground lead picks that up. */
-  fieldCapacitance: 1e-12,
-  fieldResistance: 1e3,
   /** Stray coupling from the mains wiring to an open tip. */
   pickup: 0.05e-12,
 } as const;
-
-/** Volts that each ground loop picks up for one volt of the field. A larger loop catches more. */
-const LOOP: Record<Ground, number> = { lead: 0.012, spring: 0.001, shared: 0.024, floating: 0 };
 
 /** What 60 Hz wiring adds. pickup reaches an open tip. float moves a board without a ground. */
 export const HUM: { pickup: Wave; float: Wave } = {
@@ -67,11 +56,12 @@ export const HUM: { pickup: Wave; float: Wave } = {
  * The voltage that the scope sees appears at the node `${name}.out`.
  * An open tip needs a source for `${name}.pickup`, and a floating board one for `${name}.float`.
  * back is the point where the ground wire ends.
- * field is the node of a nearby switching field. It needs a ground wire that ends at gnd.
  */
-export function connect(net: Network, name: string, probe: Probe, ground: Ground, front: FrontEnd, tip?: string, back = 'gnd', field?: string): string {
+export function connect(net: Network, name: string, probe: Probe, ground: Ground, front: FrontEnd, tip?: string, back = 'gnd'): string {
   const node = (part: string) => `${name}.${part}`;
-  const [hot, cable, input, shell, out] = [tip ?? node('tip'), node('cable'), node('input'), node('shell'), node('out')];
+  const [hot, cable, input, out] = [tip ?? node('tip'), node('cable'), node('input'), node('out')];
+  /** The metal of the scope and of its inputs. */
+  const shell = ground === 'wired' ? back : node('shell');
 
   if (tip === undefined) net.source(node('pickup'), node('mains')).capacitor(node('mains'), hot, PARTS.pickup);
 
@@ -87,18 +77,8 @@ export function connect(net: Network, name: string, probe: Probe, ground: Ground
   const inside = front.coupling === 'AC' ? input : cable;
   net.resistor(inside, shell, PARTS.inputResistance).capacitor(inside, shell, PARTS.inputCapacitance);
 
-  if (field !== undefined && LOOP[ground] && back === 'gnd') {
-    back = node('loop');
-    net.amplifier(back, field, 'gnd', LOOP[ground]);
-  }
-  if (ground === 'lead' || ground === 'spring') net.inductor(shell, back, PARTS[ground]);
-  else {
-    net.inductor(shell, node('earth'), PARTS.shield);
-    if (ground === 'shared') net.resistor(node('earth'), back, PARTS.shieldLoss);
-    else {
-      net.resistor(node('earth'), node('far'), PARTS.shieldLoss).source(node('float'), node('hum'))
-        .resistor(node('far'), node('hum'), PARTS.leakResistance).capacitor(node('far'), node('hum'), PARTS.leakCapacitance);
-    }
+  if (ground === 'floating') {
+    net.source(node('float'), node('hum')).resistor(shell, node('hum'), PARTS.leakResistance).capacitor(shell, node('hum'), PARTS.leakCapacitance);
   }
 
   const cutoff = front.limit ? PARTS.limitedBandwidth : PARTS.bandwidth;

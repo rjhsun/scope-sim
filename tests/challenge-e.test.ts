@@ -1,7 +1,7 @@
 import { solves } from './station';
 
 solves(8, (station) => {
-  station.connect('Digital', { tip: 'd-flag', spring: true });
+  station.connect('Digital', { tip: 'd-flag', clip: 'd-g4' });
   const { settings } = station;
   Object.assign(settings.channels[0]!, { scale: 0.1, pos: -1.65 });
   Object.assign(settings.trigger, { type: 'Pulse width', width: 2e-7, level: 0.165, mode: 'Normal' });

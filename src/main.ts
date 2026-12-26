@@ -22,7 +22,7 @@ import { defaults } from './scope/settings';
 import type { Settings } from './scope/settings';
 import type { Request } from './scope/worker';
 
-/** The first look at the screen shows a steady sine. Every probe starts at 10x. */
+/** The generator fills half of the screen once a probe touches it. Every probe starts at 10x. */
 function startSettings(): Settings {
   const settings = defaults();
   settings.channels.forEach((channel, i) => Object.assign(channel, { scale: i ? 0.1 : 0.05, ratio: 10 }));
@@ -73,7 +73,7 @@ function ask(): void {
 
 // ---------------------------------------------------------------- Setups
 
-const openMenu = buildMenus(state, changed);
+const openMenu = buildMenus(state, changed, { isDark, setDark, reset });
 
 const offerUndo = buildUndo(state, bench, ({ bench: before, ...saved }) => {
   Object.assign(state, saved);
@@ -133,16 +133,17 @@ const restartChallenge = buildChallenge({
       start.task.prepare?.(bench, state.settings);
       if (start.task.prepare) commands.push('run');
     } else {
-      // The first steps start with probe 1 on the generator.
+      // The first steps start with every probe at rest.
       benchView.show('Filter');
-      Object.assign(bench.probes[0]!, { tip: 'f-in', clip: 'f-g1', spring: false });
+      for (const probe of bench.probes) Object.assign(probe, { tip: null, clip: null });
+      benchView.settle();
     }
     changed();
     refresh();
   },
   context: () => ({ bench, fronts: state.settings.channels, rate: state.rate }),
 });
-function resetBench(): void {
+function reset(): void {
   const saved: Setup = { ...snapshot(state), bench: structuredClone(bench) };
   setBench(startBench());
   Object.assign(state, { settings: startSettings(), mode: 'run', selected: 0, fine: coarse() });
@@ -150,7 +151,7 @@ function resetBench(): void {
   restartChallenge();
   commands.push('reset');
   changed();
-  offerUndo('Reset Bench', saved);
+  offerUndo('Reset', saved);
 }
 
 // ---------------------------------------------------------------- Page
@@ -169,7 +170,6 @@ function fit(): void {
   const { w, h } = LAYOUTS[name];
   scale = scaleFor(LAYOUTS[name], box.width, box.height);
   setKnobScale(scale);
-  root.style.setProperty('--zoom', String(Math.max(1, scale)));
   $('stage').className = name;
   $('bench').setAttribute('viewBox', `0 0 ${w} ${h}`);
   Object.assign($('bench').style, { width: `${w}px`, height: `${h}px` });
@@ -181,18 +181,20 @@ function fit(): void {
   stale = true;
 }
 
-// The page follows the system theme until the key picks the other one.
+// The page follows the system theme until the Utility menu picks the other one.
 const THEME = 'scope-sim-theme';
 try { root.dataset.theme = localStorage.getItem(THEME) ?? 'system'; } catch { /* Storage can be off. */ }
-function switchTheme(): void {
-  const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  const now = root.dataset.theme === 'system' ? system : root.dataset.theme;
-  const next = now === 'dark' ? 'light' : 'dark';
-  root.dataset.theme = next === system ? 'system' : next;
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+systemDark.addEventListener('change', refresh);
+function isDark(): boolean {
+  return root.dataset.theme === 'system' ? systemDark.matches : root.dataset.theme === 'dark';
+}
+function setDark(dark: boolean): void {
+  root.dataset.theme = dark === systemDark.matches ? 'system' : dark ? 'dark' : 'light';
   try { localStorage.setItem(THEME, root.dataset.theme); } catch { /* Storage can be off. */ }
 }
 
-buildPanel(state, { changed, press, open: openMenu, autoScale, defaultSetup, resetBench, theme: switchTheme, help: () => $<HTMLDialogElement>('help').showModal() });
+buildPanel(state, { changed, press, open: openMenu, autoScale, defaultSetup });
 watch(() => { stale = true; });
 new ResizeObserver(fit).observe($('fit'));
 fit();

@@ -1,8 +1,15 @@
-import { addPeakToPeak, center, connect, dial, drag, expect, hand, key, peakToPeak, press, screen, test } from './page';
+import { addPeakToPeak, center, connect, connectInput, dial, drag, expect, hand, key, onStage, peakToPeak, press, screen, test } from './page';
 
 const TIME = 'Time per division';
+/** Where the tip of probe 1 rests on the stage. */
+const REST = [582, 594] as const;
 
-test('starts with a steady sine', async ({ page }) => {
+test('starts with nothing connected', async ({ page }) => {
+  for (const name of ['Probe 1', 'Probe 2', 'Probe 3', 'Probe 4', 'EXT probe']) {
+    for (const part of ['tip', 'ground clip']) await expect(hand(page, `${name} ${part}`)).toHaveAttribute('aria-label', `${name} ${part}, not connected`);
+  }
+  await expect(screen(page)).toHaveText(/^Not triggered\./);
+  await connectInput(page);
   await expect(screen(page)).toHaveText(/^Triggered\. 100.µs per division\. Channel 1 at 500.mV per division, DC coupling, 10x probe\./);
 });
 
@@ -50,6 +57,8 @@ test('the wheel turns a knob and does not scroll the page', async ({ page, isMob
 });
 
 test('a dragged tip reads its new point', async ({ page }) => {
+  await drag(page, await onStage(page, ...REST), await center(page.locator('#tp-f-in')));
+  await expect(hand(page, 'Probe 1 tip')).toHaveAttribute('aria-label', 'Probe 1 tip, Input');
   await addPeakToPeak(page);
   // The untrimmed probe shifts the reading by a few percent.
   await expect.poll(() => peakToPeak(page)).toBeGreaterThan(1.7);
@@ -64,9 +73,7 @@ test('a dragged tip reads its new point', async ({ page }) => {
 
 test('a press on a tip lists the points', async ({ page }) => {
   // The body of the probe lies between its tip and its cable.
-  const stage = (await page.locator('#stage').boundingBox())!;
-  const scale = stage.width / await page.locator('#stage').evaluate((each: HTMLElement) => each.offsetWidth);
-  const [x, y] = [stage.x + 673 * scale, stage.y + 572 * scale];
+  const { x, y } = await onStage(page, 673, 572);
   if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
   const list = page.locator('#tp-menu');
   await expect(list).toContainText('Probe 2 tip');
@@ -83,14 +90,13 @@ test('a tap on the probe switches opens a larger copy', async ({ page, isMobile 
   // The first tap must not also work the small switch.
   await expect(copy.getByRole('button', { name: '10x' })).toHaveAttribute('aria-pressed', 'true');
   await copy.getByRole('button', { name: '1x', exact: true }).tap();
-  await copy.getByRole('button', { name: 'Spring' }).tap();
   await expect(page.getByRole('button', { name: 'Probe 1 switch, 1x' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Probe 1 ground, short spring' })).toBeVisible();
   await page.locator('#screen').tap();
   await expect(copy).toBeHidden();
 });
 
 test('the run keys and setups work', async ({ page }) => {
+  await connectInput(page);
   const run = key(page, 'Run / Stop');
   await press(run);
   await expect(screen(page)).toHaveText(/^Stopped\./);
@@ -182,20 +188,69 @@ test('a wrong answer gets a hint that clears with the next change', async ({ pag
   await expect(page.locator('#verdict')).toHaveText('');
 });
 
-test('Help fits and closes', async ({ page }) => {
-  await press(key(page, 'Help'));
-  const help = page.getByRole('dialog', { name: 'Help' });
+test('Help shows on the screen while a knob turns', async ({ page }) => {
+  const help = page.getByRole('region', { name: 'Help' });
+  await press(key(page, 'Utility'));
+  await press(key(page, 'Utility Help, Controls'));
+  const glass = (await page.locator('#screen').boundingBox())!;
+  for (const name of ['Knobs', 'Keys', 'Probes']) {
+    await press(key(page, `Help ${name}`));
+    await expect(key(page, `Help ${name}`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(help.getByRole('list')).toHaveCount(1);
+    await expect(help.getByRole('list', { name })).toBeVisible();
+    // Each item takes one line and stays on the screen.
+    const box = (await help.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(glass.x + glass.width + 1);
+    expect(box.y).toBeGreaterThan(glass.y);
+    expect(await help.locator('li:visible').evaluateAll((items) => Math.max(...items.map((each) => (each as HTMLElement).offsetHeight)))).toBeLessThan(30);
+  }
+  await dial(page, TIME).press('ArrowUp');
+  await expect(dial(page, TIME)).toHaveAttribute('aria-valuetext', /^50\.0.µs/);
   await expect(help).toBeVisible();
-  expect(await help.evaluate((each) => each.scrollHeight - each.clientHeight)).toBe(0);
-  await expect(help).toBeInViewport({ ratio: 1 });
-  await press(help.getByRole('button', { name: 'Close' }));
+  await dial(page, 'Entry').press('ArrowDown');
+  await expect(help.getByRole('list', { name: 'Keys' })).toBeVisible();
+
+  await press(key(page, 'Help Back'));
+  await expect(help).toBeHidden();
+  await press(key(page, 'Utility Help, Controls'));
+  await press(key(page, 'Measure'));
   await expect(help).toBeHidden();
 });
 
-test('Light/Dark switches the theme and keeps it after a reload', async ({ page }) => {
+test('Reset asks first, and Undo takes it back', async ({ page }) => {
+  const question = page.getByText('Reset the scope, probes, generator and board?');
+  const tip = (point: string) => expect(hand(page, 'Probe 1 tip')).toHaveAttribute('aria-label', `Probe 1 tip, ${point}`);
+  await connect(page, 'Probe 1 tip', 'RC out');
+  await press(key(page, 'Utility'));
+  const ask = key(page, 'Utility Reset, Everything');
+  for (const leave of [() => press(key(page, 'Reset Cancel')), () => page.keyboard.press('Escape'), () => press(key(page, 'Utility'))]) {
+    await press(ask);
+    await expect(question).toBeVisible();
+    await leave();
+    await expect(question).toBeHidden();
+    await tip('RC out');
+  }
+  // A second press of the same softkey must not confirm.
+  await page.keyboard.press('3');
+  await page.keyboard.press('3');
+  await expect(question).toBeVisible();
+  await tip('RC out');
+
+  // The labels on the screen work like the softkeys.
+  await press(page.locator('#soft-labels button').first());
+  await expect(question).toBeHidden();
+  await tip('not connected');
+  await press(page.locator('#undo button'));
+  await tip('RC out');
+  await expect(question).toBeHidden();
+});
+
+test('Theme switches light and dark and stays after a reload', async ({ page }) => {
   const paint = () => page.evaluate(() => getComputedStyle(document.querySelector('#challenge')!).backgroundColor);
   const before = await paint();
-  await press(key(page, 'Light/Dark'));
+  await press(key(page, 'Utility'));
+  await press(key(page, 'Utility Theme, Light'));
+  await expect(key(page, 'Utility Theme, Dark')).toBeVisible();
   const after = await paint();
   expect(after).not.toBe(before);
   await page.reload();
@@ -203,6 +258,7 @@ test('Light/Dark switches the theme and keeps it after a reload', async ({ page 
 });
 
 test('the screen keeps moving with four channels on', async ({ page, browserName }) => {
+  await connectInput(page);
   await connect(page, 'Probe 2 tip', 'RC out');
   await connect(page, 'Probe 3 tip', 'Buffer out');
   await connect(page, 'Probe 4 tip', 'Divider');
@@ -242,7 +298,7 @@ test.describe('with a finger', () => {
     const from = await center(knob);
     await slide(from, { x: from.x, y: from.y - 20 });
     await expect(knob).toHaveAttribute('aria-valuetext', /^50\.0.µs/);
-    await slide(await center(page.locator('#tp-f-in')), await center(page.locator('#tp-f-buf')));
+    await slide(await onStage(page, ...REST), await center(page.locator('#tp-f-buf')));
     await expect(hand(page, 'Probe 1 tip')).toHaveAttribute('aria-label', 'Probe 1 tip, Buffer out');
   });
 });

@@ -17,7 +17,7 @@ const dc: FrontEnd = { coupling: 'DC', limit: false };
 
 interface Setup { probe?: Probe; ground?: Ground; front?: FrontEnd; ohms?: number }
 /** A source with some resistance, and a probe on it. */
-function bench({ probe = flat, ground = 'spring', front = dc, ohms = 50 }: Setup = {}) {
+function bench({ probe = flat, ground = 'wired', front = dc, ohms = 50 }: Setup = {}) {
   const net = new Network().source('in', 'source').resistor('source', 'point', ohms);
   const out = connect(net, 'p', probe, ground, front, 'point');
   return { net, out, responses: net.respond(out) };
@@ -42,7 +42,7 @@ function riseOf(values: Float64Array, dt: number): number {
 
 describe('bandwidth', () => {
   test('a fast step reads near 3.5 ns, and near 17.5 ns with the limit', () => {
-    const near = { ohms: 1, ground: 'spring' as const };
+    const near = { ohms: 1 };
     const fast = sweep(see(near, step(1e-11)), -5e-9, 2e-11, 10000);
     expect(riseOf(fast, 2e-11)).toBeGreaterThan(3.3e-9);
     expect(riseOf(fast, 2e-11)).toBeLessThan(3.8e-9);
@@ -86,7 +86,7 @@ describe('compensation', () => {
 describe('loading', () => {
   const divider = (probe: Probe) => {
     const net = new Network().source('in', 'top').resistor('top', 'middle', 1e6).resistor('middle', 'gnd', 1e6);
-    return magnitude(gainAt(net.respond(connect(net, 'p', probe, 'lead', dc, 'middle')).get('in')!, 0));
+    return magnitude(gainAt(net.respond(connect(net, 'p', probe, 'wired', dc, 'middle')).get('in')!, 0));
   };
 
   test('a 1 MΩ divider reads low by the amount the probe draws', () => {
@@ -100,7 +100,7 @@ describe('loading', () => {
     const reading = (second?: Probe) => {
       const net = new Network().source('in', 'top').resistor('top', 'middle', 1e6).resistor('middle', 'gnd', 1e6);
       if (second) load(net, 'q', second, 'middle');
-      return magnitude(gainAt(net.respond(connect(net, 'p', flat, 'lead', dc, 'middle')).get('in')!, 0)) * 10;
+      return magnitude(gainAt(net.respond(connect(net, 'p', flat, 'wired', dc, 'middle')).get('in')!, 0)) * 10;
     };
     expect(reading()).toBeGreaterThan(reading(flat));
     expect(reading(flat)).toBeCloseTo(1 / (1 + 1e6 * (1e-6 + 2e-7)), 4);
@@ -127,30 +127,18 @@ describe('coupling', () => {
 });
 
 describe('ground', () => {
-  const clock = pulses({ period: 1e-7, width: 5e-8, low: 0, high: 3.3, rise: 2e-9 });
-  const overshoot = (ground: Ground) => {
-    const out = sweep(see({ ground }, clock), 0, 1e-10, 1000);
-    return (Math.max(...out) * 10 - 3.3) / 3.3;
-  };
-
-  test('a long lead rings and a spring does not', () => {
-    expect(overshoot('lead')).toBeGreaterThan(0.1);
-    expect(overshoot('spring')).toBeLessThan(0.03);
-    expect(overshoot('shared')).toBeGreaterThan(overshoot('lead'));
-  });
-
-  test('the lead rings near 100 MHz', () => {
-    const ring = bench({ ground: 'lead' }).responses.get('in')!.modes.filter(({ pole }) => pole.im !== 0);
-    expect(ring).toHaveLength(1);
-    const freq = magnitude(ring[0]!.pole) / tau;
-    expect(freq).toBeGreaterThan(85e6);
-    expect(freq).toBeLessThan(130e6);
+  test('a grounded probe shows a fast edge without ringing', () => {
+    const clock = pulses({ period: 1e-7, width: 5e-8, low: 0, high: 3.3, rise: 2e-9 });
+    const out = sweep(see({}, clock), 0, 1e-10, 1000).map((v) => v * 10);
+    expect(Math.max(...out)).toBeCloseTo(3.3, 1);
+    expect(Math.min(...out)).toBeCloseTo(0, 1);
+    for (const { pole } of bench().responses.get('in')!.modes) expect(pole.im).toBe(0);
   });
 
   test('a floating board rides on hum and still shows its signal', () => {
     const wave = pulses({ period: 1e-3, width: 5e-4, low: 0, high: 3, rise: 1e-7 });
     const out = sweep(see({ ground: 'floating' }, wave), 0, 2e-5, 5000).map((v) => v * 10);
-    const quiet = sweep(see({ ground: 'shared' }, wave), 0, 2e-5, 5000).map((v) => v * 10);
+    const quiet = sweep(see({}, wave), 0, 2e-5, 5000).map((v) => v * 10);
     expect(Math.max(...quiet) - Math.min(...quiet)).toBeCloseTo(3, 1);
     expect(Math.max(...out) - Math.min(...out)).toBeGreaterThan(3.6);
     expect(Math.max(...out) - Math.min(...out)).toBeLessThan(4.2);
@@ -158,7 +146,7 @@ describe('ground', () => {
 
   test('an open tip shows a little hum', () => {
     const net = new Network();
-    const out = connect(net, 'p', flat, 'lead', dc);
+    const out = connect(net, 'p', flat, 'wired', dc);
     const values = sweep(drive(net.respond(out), { 'p.pickup': HUM.pickup }), 0, 1e-4, 1000).map((v) => v * 10);
     expect(Math.max(...values)).toBeGreaterThan(0.01);
     expect(Math.max(...values)).toBeLessThan(0.1);
@@ -173,7 +161,7 @@ describe('filter board', () => {
         .resistor('input', 'filtered', 1600).capacitor('filtered', 'gnd', 10e-9);
       load(net, 'q', flat, other);
       const wave = output({ shape: 'sine', freq, ampl: 2, offset: 0, duty: 0.5 });
-      return drive(net.respond(connect(net, 'p', flat, 'lead', dc, tip)), { in: wave }).sines[0]!;
+      return drive(net.respond(connect(net, 'p', flat, 'wired', dc, tip)), { in: wave }).sines[0]!;
     };
     const [input, filtered] = [at('input', 'filtered'), at('filtered', 'input')];
     expect(filtered.ampl / input.ampl).toBeCloseTo(Math.SQRT1_2, 2);
@@ -186,11 +174,10 @@ describe('filter board', () => {
 
 describe('brute force', () => {
   test.each([
-    ['10x, lead', { ground: 'lead' }],
-    ['10x, spring, trimmed wrong', { ground: 'spring', probe: { ten: true, trim: 0.22 } }],
-    ['10x, shared ground', { ground: 'shared' }],
-    ['1x, lead', { ground: 'lead', probe: straight }],
-    ['1x, AC, limit', { ground: 'lead', probe: straight, front: { coupling: 'AC', limit: true } }],
+    ['10x', {}],
+    ['10x, trimmed wrong', { probe: { ten: true, trim: 0.22 } }],
+    ['1x', { probe: straight }],
+    ['1x, AC, limit', { probe: straight, front: { coupling: 'AC', limit: true } }],
   ] as [string, Setup][])('%s matches direct integration of a pulse', (_, setup) => {
     const { net, out, responses } = bench(setup);
     const wave = levels([[5e-9, 3.3], [105e-9, 0]], 2e-9, { before: 0 });
@@ -201,7 +188,7 @@ describe('brute force', () => {
   });
 
   test('every setup gives a stable response', () => {
-    for (const ten of [true, false]) for (const trim of [-0.25, 0, 0.25]) for (const ground of ['lead', 'spring', 'shared', 'floating'] as const) {
+    for (const ten of [true, false]) for (const trim of [-0.25, 0, 0.25]) for (const ground of ['wired', 'floating'] as const) {
       for (const coupling of ['DC', 'AC'] as const) for (const limit of [true, false]) for (const ohms of [1, 50, 1600, 1e6]) {
         for (const { modes } of bench({ probe: { ten, trim }, ground, front: { coupling, limit }, ohms }).responses.values()) {
           for (const { pole } of modes) expect(pole.re).toBeLessThan(0);

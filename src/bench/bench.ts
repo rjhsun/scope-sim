@@ -1,5 +1,5 @@
 import type { Ground, Probe } from '../circuit/probe';
-import { padOf, pointAt } from './boards';
+import { pointAt } from './boards';
 import type { BoardName, Point } from './boards';
 import { CIRCUITS } from './circuits';
 import type { Generator } from './generator';
@@ -7,13 +7,11 @@ import type { Unknowns } from './unknowns';
 
 /** A probe and where its ends are. A null end touches nothing. */
 export interface BenchProbe extends Probe {
-  /** Whether a short spring replaces the long ground lead. */
-  spring: boolean;
   tip: string | null;
   clip: string | null;
 }
 
-/** A probe whose ground end touches a point. */
+/** A probe whose ground clip touches a point. */
 export interface Contact {
   probe: number;
   point: string;
@@ -38,19 +36,16 @@ export interface Bench {
   unknowns: Unknowns;
 }
 
-/** The first probe watches the generator. Every trimmer starts slightly wrong. */
+/** Nothing is connected, and every trimmer starts slightly wrong. */
 export const startBench = (): Bench => ({
   generator: { shape: 'sine', freq: 1000, ampl: 2, offset: 0, duty: 0.2 },
   board: 'Filter',
-  probes: [0.22, -0.18, 0.12, -0.25, 0.1].map((trim, i) => ({ ten: true, trim, spring: false, tip: i ? null : 'f-in', clip: i ? null : 'f-g1' })),
+  probes: [0.22, -0.18, 0.12, -0.25, 0.1].map((trim) => ({ ten: true, trim, tip: null, clip: null })),
   shorted: null,
   presses: 0,
   held: false,
   unknowns: {},
 });
-
-/** The point that the ground of a probe touches. A spring reaches only the pad beside its own tip. */
-export const groundPoint = ({ spring, tip, clip }: BenchProbe): string | null => (spring ? padOf(tip) : clip);
 
 /** The generator cable makes the generator and the filter board one place. */
 const placeOf = ({ place }: Point) => (place === 'Generator' ? 'Filter' : place);
@@ -82,13 +77,10 @@ export interface Wiring {
 /** How the clips on the bench connect one probe. */
 export function wiringOf(bench: Bench, index: number): Wiring {
   const probe = bench.probes[index]!;
-  if (probe.tip === null) return { tip: null, ground: 'shared', back: 'gnd', earth: 'gnd', loose: false, tied: [] };
+  if (probe.tip === null) return { tip: null, ground: 'wired', back: 'gnd', earth: 'gnd', loose: false, tied: [] };
   const point = pointAt(probe.tip);
   const place = placeOf(point);
-  const clipOf = (each: BenchProbe): Touch | null => {
-    const id = groundPoint(each);
-    return id !== null && placeOf(pointAt(id)) === place ? touch(bench, pointAt(id)) : null;
-  };
+  const clipOf = ({ clip }: BenchProbe): Touch | null => (clip !== null && placeOf(pointAt(clip)) === place ? touch(bench, pointAt(clip)) : null);
   const clips = bench.probes.flatMap((each) => clipOf(each) ?? []);
   const off = bench.shorted !== null && place === bench.board;
   // Every clip meets the others in the scope. The first live point becomes earth when nothing holds the ground of the board.
@@ -96,7 +88,7 @@ export function wiringOf(bench: Bench, index: number): Wiring {
   const own = clipOf(probe);
   return {
     tip: touch(bench, point),
-    ground: own !== null ? (probe.spring ? 'spring' : 'lead') : earth === null ? 'floating' : 'shared',
+    ground: earth === null ? 'floating' : 'wired',
     back: own ?? earth ?? 'gnd',
     earth: earth ?? 'gnd',
     loose: earth !== null && earth !== 'gnd',
@@ -106,10 +98,7 @@ export function wiringOf(bench: Bench, index: number): Wiring {
 
 /** The clips that short a supply point, or null. A short needs two clips, because one alone only moves the reference. */
 export function shortOn(bench: Bench): Short | null {
-  const clips = bench.probes.flatMap((probe, i) => {
-    const id = groundPoint(probe);
-    return id !== null && pointAt(id).place === bench.board ? [{ probe: i, point: id, node: pointAt(id).node }] : [];
-  });
+  const clips = bench.probes.flatMap(({ clip }, i) => (clip !== null && pointAt(clip).place === bench.board ? [{ probe: i, point: clip, node: pointAt(clip).node }] : []));
   const live = clips.findLast(({ node }) => node !== 'gnd' && CIRCUITS[node].supply);
   // Ground makes the clearer story when several clips take part.
   const other = clips.find(({ node }) => node === 'gnd') ?? clips.find(({ node }) => node !== live?.node);

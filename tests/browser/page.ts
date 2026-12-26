@@ -8,7 +8,7 @@ export const test = base.extend<{ errors: string[] }>({
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
     await page.goto('/scope-sim/');
-    await expect(screen(page)).toHaveText(/^Triggered\./);
+    await expect(screen(page)).toHaveText(/100.µs per division/);
     await use(errors);
     await expect(page.locator('#failure')).toBeHidden();
     expect(errors).toEqual([]);
@@ -34,6 +34,21 @@ export async function connect(page: Page, name: string, point: string): Promise<
   await hand(page, name).press('Enter');
   await press(page.locator('#tp-menu').getByRole('menuitem', { name: point, exact: true }));
   await expect(hand(page, name)).toHaveAttribute('aria-label', `${name}, ${point}`);
+}
+
+/** Put probe 1 on the generator signal of the filter board. */
+export async function connectInput(page: Page): Promise<void> {
+  await connect(page, 'Probe 1 tip', 'Input');
+  await connect(page, 'Probe 1 ground clip', 'GND 1');
+  await expect(screen(page)).toHaveText(/^Triggered\./);
+}
+
+/** A place on the stage in its own units, as a place in the window. */
+export async function onStage(page: Page, x: number, y: number): Promise<Spot> {
+  const stage = page.locator('#stage');
+  const box = (await stage.boundingBox())!;
+  const scale = box.width / await stage.evaluate((each: HTMLElement) => each.offsetWidth);
+  return { x: box.x + x * scale, y: box.y + y * scale };
 }
 
 export interface Spot { x: number; y: number }

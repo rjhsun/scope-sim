@@ -13,10 +13,10 @@ export function solveBoards(boards: readonly BoardName[]): void {
     let count = 0;
     const points = BOARDS[board];
     {
-      for (const { id: tip } of [...points.filter(({ pad }) => !pad), ...TERMINALS]) {
+      for (const { id: tip } of [...points, ...TERMINALS]) {
         for (const probe of [{ ten: true, trim: 0.22 }, { ten: true, trim: -0.4 }, { ten: true, trim: 0.4 }, { ten: false }]) {
-          for (const ground of [{ clip: points.find(({ node }) => node === 'gnd')!.id }, { spring: true }, {}, { clip: points[4]!.id }]) {
-            const bench = benchWith(board, { tip, ...probe, ...ground }, { tip, ten: false }, { tip: points[2]!.id, trim: -0.18 });
+          for (const ground of [{ clip: points.find(({ node }) => node === 'gnd')!.id }, {}, { clip: points[2]!.id }]) {
+            const bench = benchWith(board, { tip, ...probe, ...ground }, { tip, ten: false }, { tip: points[1]!.id, trim: -0.18 });
             for (const coupling of ['DC', 'AC'] as const) {
               const front = { coupling, limit: count % 4 > 1, invert: false } as const;
               const signal = inputsFor(bench, [front, front, front, front])[0]!;

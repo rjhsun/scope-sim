@@ -27,7 +27,7 @@ function transfer({ direct, modes }: Response, s: Complex): Complex {
   return total;
 }
 
-/** Rates in the middle of the range that matters, from AC coupling to a ground lead. */
+/** Rates in the middle of the range that matters, from AC coupling to the bandwidth of the scope. */
 const PIVOT = 1e6;
 /** Anything faster than this settles at once. */
 const FASTEST = 1e13;

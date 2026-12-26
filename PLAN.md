@@ -11,7 +11,7 @@ The guiding test for every feature is whether the same action would work, or fai
 | Panel | Keysight style. Scale and position knobs for every channel, softkeys under the screen. Original design with no brand names |
 | Probing | Drag tips and ground clips onto test points of virtual circuit boards |
 | Look | Realistic scope. Flat generator, boards, probes and cables. Use CSS and vector shapes only, so the page stays light |
-| Page bar | None. Help, Light/Dark and Reset Bench are keys on the scope |
+| Page bar | None. The Utility key on the scope holds Help, Theme and Reset |
 | Name | One printed line under the softkeys, with the bandwidth and sample rate |
 | Teaching | Free sandbox plus challenges with checked answers. No guided lessons |
 | Realism | Probe effects, aliasing, 100 MHz bandwidth and grounding faults |
@@ -66,18 +66,18 @@ The sample rate falls when the memory cannot fill the screen at full speed. The 
 | Math | One trace with add, subtract, multiply or FFT, plus scale and position. Sources work while their channels are off |
 | Acquire | Sample, peak detect or averaging over 4 to 256 sweeps, and memory depth |
 | Display | Trace and grid brightness |
-| Page keys | Help, Light/Dark and Reset Bench |
+| Utility | Help, Theme and Reset. Help and the question before a reset show on the screen of the scope |
 | Entry | One knob that adjusts the highlighted softkey. Push to accept, to step to the next cursor or to switch the FFT center to fine steps |
 
 One key switches between Auto and Normal, and the active mode is lit. The screen shows the mode in the Trigger readout.
 
 Force works only while the scope runs. Run and Single both clear it. Line has no trigger level. EXT shows its level as a readout without a line, since its volts do not belong to a channel grid.
 
-Auto Scale, Default Setup and Reset Bench offer Undo for 8 seconds, by button or Ctrl+Z. Undo restores the scope settings and the picture of a stopped scope. Only Reset Bench also restores the bench. Withdraw the offer after the next change that Undo would discard. Reset Bench returns both the bench and the scope to the starting setup. Auto Scale leaves the coupling alone, because choosing AC is part of measuring ripple.
+Auto Scale, Default Setup and Reset offer Undo for 8 seconds, by button or Ctrl+Z. Undo restores the scope settings and the picture of a stopped scope. Only the Undo of Reset also restores the bench. Withdraw the offer after the next change that Undo would discard. Reset asks first, then returns both the bench and the scope to the starting setup. A second press of the same softkey never confirms it. Auto Scale leaves the coupling alone, because choosing AC is part of measuring ripple.
 
 Auto Scale turns on each channel that carries more than 10 mV peak to peak at the input. It keeps 0 V on the screen and shows two to five cycles. Small ripple on a high voltage, such as on the 5 V rail or the rectifier, then stays too small to trigger until the coupling is AC. When nothing can be scaled, a notice says whether the signal is too steady or too small. Open tips do not count.
 
-The number keys 1 to 6 press the softkeys. Arrow keys move through an open list, and Escape returns to the key that opened it.
+The number keys 1 to 6 press the softkeys. Arrow keys move through an open list, and Escape returns to the key that opened it. Escape also leaves Help and the question before a reset.
 
 A menu with more than six settings uses its last softkey for the next page. A softkey list stays open until a choice, Escape or a press elsewhere. A cursor that is off the screen returns to the nearest edge when its softkey is pressed.
 
@@ -133,7 +133,8 @@ Five identical passive probes connect to CH1 to CH4 and EXT. Each one has:
 - A tip and a ground clip that drag and snap onto test points
 - A 1x and 10x switch
 - A compensation trimmer that starts slightly wrong
-- A choice of long ground lead or short ground spring. The spring reaches only the small ground pad beside each test point
+
+The page starts with nothing connected and every probe in its place below its input. Reset returns there too.
 
 The keyboard path is a menu on each tip and clip that lists the test points and lights up the one in focus. A touch on the probe switches opens a larger copy of them. A finger on a probe never scrolls the page.
 
@@ -171,13 +172,13 @@ Sync gives the EXT input a purpose, such as a stable trigger for a noisy signal.
 | Probe the 1 MΩ divider | The probe pulls the voltage down, more so at 1x |
 | Leave the tip open | Small mains hum |
 | Leave every ground off | The board floats and hum rides on the signal |
-| Use the long ground lead on a fast edge | Ringing near 100 MHz. The short spring removes most of it |
-| Use the long ground lead near the switcher | The loop picks up switching spikes, which the short spring mostly avoids. Ripple reads too high |
 | Clip to a supply point while another clip holds the board | The point shorts to earth through the scope. The board shuts down and names both clips. Press Reset board to continue |
 | Clip to a signal point while another clip holds the board | The point reads 0 V. The rest of the board keeps working |
 | Clip to a live point as the only clip | The point becomes the reference. The board floats, so its own ground reads below 0 V |
 
-All channel grounds join inside the scope and connect to earth. A single missing clip therefore still gives a trace when another clip or the generator grounds the board, but fast edges ring more. A clip on another instrument does not ground a board that has its own supply.
+All channel grounds join inside the scope and connect to earth. A single missing clip therefore still gives a trace when another clip or the generator grounds the board. A clip on another instrument does not ground a board that has its own supply.
+
+Every ground path counts as ideal. The length of a ground lead and its effect on fast edges go beyond the basics that this site teaches, so they are not simulated.
 
 The Filter board shares its ground with the generator, so it is earthed without a clip. Digital, Power and Mystery have isolated supplies. Only the points of the Power board can deliver enough current to shut a board down.
 
@@ -196,7 +197,7 @@ Each challenge draws random values, so answers cannot be reused. Enter readings 
 9. Find a small tone hidden beside a large one
 10. Find the true frequency of an aliased trace
 
-A challenge hides its values in the parts of a board. Its board opens by itself, and probes on another board go back to rest. The trimmers stay as they are, because an untrimmed probe is one of the traps. Only the alias challenge also sets up the scope and a probe. Reset Bench keeps the hidden values and starts the challenge over.
+A challenge hides its values in the parts of a board. Its board opens by itself, and probes on another board go back to rest. The trimmers stay as they are, because an untrimmed probe is one of the traps. Only the alias challenge also sets up the scope and a probe. Reset keeps the hidden values and starts the challenge over.
 
 Allow 5 percent error by default, and widen it where the display cannot resolve that much. Explain recognizable errors. An answer that is off by exactly 10 should point to the probe ratio. An answer that matches the aliased frequency should point to the sample rate. An answer that matches the reading of an untrimmed probe should point to compensation. Work that out from the trimmer on the probe in use, or on both probes for the cutoff. An answer with the wrong SI prefix should name the right one. A hint clears once the answer or the bench changes.
 
@@ -208,8 +209,8 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 | |                        |  (scale) (pos)     [Run] [Single]     |
 | |                        |  Trigger           [Auto Scale]       |
 | |         screen         |  (level) [Menu] [Auto] [Force]        |
-| |                        |  [Meas] [Curs] [Math] [Acq]           |
-| |                        |  [Disp] [Help] [Light/Dark] [Reset]   |
+| |                        |  [Measure] [Cursors] [Math]            |
+| |                        |  [Acquire] [Display] [Utility]         |
 | |                        |  Vertical                    (entry)  |
 | +------------------------+  (O)   (O)   (O)   (O)                |
 |  [k1][k2][k3][k4][k5][k6]   [1]   [2]   [3]   [4]                |
@@ -222,7 +223,7 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 
 This is the tall layout, which fits 1024 by 768 without scrolling. The wide layout keeps the scope as it is. The board moves under the screen, the probes hang beside it, and the challenge and generator cards stack on the right. It fits 1280 by 660.
 
-Keep the scope screen dark in both page themes. Help lists only the controls and grows with the scope on large windows. Show a short notice when the controls would shrink below 85 percent.
+Keep the scope screen dark in both page themes. Help lists only the controls, in three parts with a softkey for each. It covers the lower part of the grid, so the readouts and part of the trace stay in view while a knob is tried. Show a short notice when the controls would shrink below 85 percent.
 
 The top line of the screen holds the scale, coupling, probe ratio, bandwidth limit and invert setting of each channel. The line above the softkeys names the open menu and holds the notices, so they never cover a trace. The trigger state reads Triggered, Auto, Wait or Stop. Cursors are near white, so they never pass for a channel. Label every readout with its channel number, so color is never the only cue. Keep a hidden text version of the screen for screen readers.
 
@@ -233,8 +234,8 @@ Use the same channel color for the trace, knobs, button, probe and readouts.
 ### Signal path
 
 ```text
-source → node loading → ground lead → probe → coupling and bandwidth → sampler → 8 bits → memory
-                                                        └→ trigger comparator
+source → node loading → probe → coupling and bandwidth → sampler → 8 bits → memory
+                                          └→ trigger comparator
 ```
 
 The trigger sees the analog signal, not the samples. It therefore stays correct when the display is aliased, as in the lab.
@@ -251,7 +252,7 @@ This choice brings four benefits:
 
 - Any time scale works, with no fixed time step
 - Aliasing appears by itself, because samples are taken from the true waveform
-- Loading, compensation, bandwidth and ringing all share one mechanism
+- Loading, compensation, bandwidth and the ringing of the converter all share one mechanism
 - Tests can compare against textbook formulas
 
 Further rules:
@@ -269,11 +270,9 @@ Further rules:
 | Part | Value |
 |---|---|
 | Generator outputs | 50 Ω |
-| 10x tip | 9 MΩ with 14 pF, behind 25 Ω that damps ringing |
+| 10x tip | 9 MΩ with 14 pF, behind 25 Ω |
 | 1x cable | 240 Ω and 95 pF |
 | AC coupling | 16 nF into 1 MΩ, so 10 Hz at 1x and 1 Hz at 10x |
-| Ground lead, spring | 170 nH, 15 nH |
-| Return through another probe | 2 µH and 100 Ω |
 | Return of a floating board | 50 kΩ with 1 nF, plus 0.4 V of hum |
 | 1 kHz terminal | 2.5 V behind 1 kΩ |
 | Logic outputs | 3.3 V behind 25 Ω. Clock edges take 2 ns |
@@ -283,7 +282,7 @@ Further rules:
 | Rectifier | 12.6 V peak into 2.2 mF with a 0.42 A load |
 | Converter | 12 V to 5 V at 100 kHz, with about 30 MHz of ringing at its switch |
 
-Give each channel its own full probe. Other probes on the same board count only as a load on their test points, so ringing in one ground lead does not reach another channel.
+Give each channel its own full probe. Other probes on the same board count only as a load on their test points.
 
 ### Trigger search
 
@@ -319,7 +318,7 @@ Aim for at least 30 frames per second with four channels at 100k points. Reading
 | Path | Holds |
 |---|---|
 | `src/signals` | Sines, piecewise linear waveforms, patterns and noise |
-| `src/circuit` | Poles, steady state, probe, ground lead and front end models |
+| `src/circuit` | Poles, steady state, probe and front end models |
 | `src/bench` | Boards, generator and connections |
 | `src/scope` | Settings, acquisition, trigger, measurements, math, FFT and Auto Scale |
 | `src/scope/worker.ts` | Worker entry |
