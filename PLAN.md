@@ -205,23 +205,34 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 
 ```text
 +------------------------------------------------------------------+
-| +------------------------+  Horizontal        Run control        |
-| |                        |  (scale) (pos)     [Run] [Single]     |
-| |                        |  Trigger           [Auto Scale]       |
-| |         screen         |  (level) [Menu] [Auto] [Force]        |
-| |                        |  [Measure] [Cursors] [Math]            |
-| |                        |  [Acquire] [Display] [Utility]         |
-| |                        |  Vertical                    (entry)  |
-| +------------------------+  (O)   (O)   (O)   (O)                |
-|  [k1][k2][k3][k4][k5][k6]   [1]   [2]   [3]   [4]                |
-|  [comp] [gnd]               (o)   (o)   (o)   (o)                |
-|                              ◎     ◎     ◎     ◎     ◎ EXT        |
+| +------------------------+  Entry    Horizontal   [Auto]          |
+| |                        |  (knob)   (scale)(pos) [Def.] [Run][Sgl]|
+| |                        |  [Meas][Curs][Math][Acq][Disp][Util]   |
+| |         screen         |  Vertical                    Trigger   |
+| |                        |  (O)   (O)   (O)   (O)       (level)   |
+| |                        |  [1]   [2]   [3]   [4]       [Menu]    |
+| +------------------------+  (o)   (o)   (o)   (o)       [Mode]    |
+|  [k1][k2][k3][k4][k5][k6]                               [Force]   |
+|  SCOPESIM | specs  gnd 1k    ◎     ◎     ◎     ◎     ◎ EXT        |
 +------------------------------|-----|-----|-----|-----|-----------+
-| Generator   | Board  [Filter][Digital][Power][Mystery] | Challenge|
+| Challenge | Generator | Board [Filter][Digital][Power][Mystery]   |
 +------------------------------------------------------------------+
 ```
 
-This is the tall layout, which fits 1024 by 768 without scrolling. The wide layout keeps the scope as it is. The board moves under the screen, the probes hang beside it, and the challenge and generator cards stack on the right. It fits 1280 by 660.
+This is the tall layout, which fits 1024 by 768 without scrolling. The wide layout keeps the scope as it is. The board moves under the screen, the probes hang beside it, and the challenge and generator cards stack on the right. It fits 1280 by 675.
+
+Keep the parts of the panel close to their size on a real scope, so nobody is surprised at the bench. The panel stands for 314 mm of width, like a Keysight DSOX1204G. The real sizes come from front photos of that scope and of a Rigol DHO804, to about 1 mm.
+
+| Part | Real | Here |
+|---|---|---|
+| BNC jack, plug collar | 11 mm jack | 13 mm collar over each jack |
+| Large and small knobs | 16 to 18 mm, 12 mm | 18 mm, 12 mm |
+| Menu keys | 12 by 7 mm | 19 by 8 mm, so the names fit and a finger can press them |
+| Run/Stop and Single | 18 by 12 mm | 17 by 13 mm |
+| Channel keys | 12 by 7 mm | 13 by 8 mm |
+| Screen width | 158 mm | 156 mm, but taller than a real one for a readable trace |
+
+Three parts differ on purpose. Each input sits below its own knobs, so the inputs are 27 mm apart instead of 34 mm. The 1 kHz and ground terminals are larger, so a probe is easy to place. Probes and boards are far below their true size.
 
 Keep the scope screen dark in both page themes. Help lists only the controls, in three parts with a softkey for each. It covers the lower part of the grid, so the readouts and part of the trace stay in view while a knob is tried. Show a short notice when the controls would shrink below 85 percent.
 

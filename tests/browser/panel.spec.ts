@@ -2,7 +2,7 @@ import { addPeakToPeak, center, connect, connectInput, dial, drag, expect, hand,
 
 const TIME = 'Time per division';
 /** Where the tip of probe 1 rests on the stage. */
-const REST = [582, 594] as const;
+const REST = [582, 608] as const;
 
 test('starts with nothing connected', async ({ page }) => {
   for (const name of ['Probe 1', 'Probe 2', 'Probe 3', 'Probe 4', 'EXT probe']) {
@@ -32,6 +32,27 @@ test('fits the window, and every challenge fits its card', async ({ page }) => {
     await expect(card.getByText('One good setup.')).toBeVisible();
     expect(await hidden(), `answer ${i + 1}`).toBe(0);
   }
+});
+
+test('controls stay apart, and every name fits its key', async ({ page }) => {
+  const problems = await page.evaluate(() => {
+    const name = (each: Element) => each.getAttribute('aria-label') || each.textContent?.trim() || each.parentElement!.textContent!.trim();
+    const parts = [...document.querySelectorAll('.scope .key, .scope .knob, .bnc svg, .bnc span, .plate, #layer-names .off-board')].map((each) => ({ name: `${each.classList[0] ?? each.tagName} ${name(each)}`, box: each.getBoundingClientRect() }));
+    const found: string[] = [];
+    parts.forEach((a, i) => {
+      for (const b of parts.slice(i + 1)) {
+        if (a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom) found.push(`${a.name} meets ${b.name}`);
+      }
+    });
+    for (const each of document.querySelectorAll('.scope .key')) {
+      const range = document.createRange();
+      range.selectNodeContents(each);
+      const [text, box] = [range.getBoundingClientRect(), each.getBoundingClientRect()];
+      if (text.width && (text.left < box.left + 1 || text.right > box.right - 1 || text.top < box.top || text.bottom > box.bottom)) found.push(`${name(each)} leaves its key`);
+    }
+    return found;
+  });
+  expect(problems).toEqual([]);
 });
 
 test('knobs turn by drag and arrow keys, and push by press and Enter', async ({ page }) => {
@@ -73,7 +94,7 @@ test('a dragged tip reads its new point', async ({ page }) => {
 
 test('a press on a tip lists the points', async ({ page }) => {
   // The body of the probe lies between its tip and its cable.
-  const { x, y } = await onStage(page, 673, 572);
+  const { x, y } = await onStage(page, 673, 586);
   if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
   const list = page.locator('#tp-menu');
   await expect(list).toContainText('Probe 2 tip');

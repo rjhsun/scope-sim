@@ -11,6 +11,6 @@ export interface Layout {
 export type LayoutName = 'tall' | 'wide';
 
 export const LAYOUTS: Record<LayoutName, Layout> = {
-  tall: { w: 1008, h: 748, pcb: [438, 604], generator: [[274, 714], [335, 714], [396, 714]] },
-  wide: { w: 1264, h: 648, pcb: [4, 500], generator: [[1060, 612], [1139, 612], [1218, 612]] },
+  tall: { w: 1008, h: 762, pcb: [438, 618], generator: [[274, 728], [335, 728], [396, 728]] },
+  wide: { w: 1264, h: 662, pcb: [4, 514], generator: [[1060, 626], [1139, 626], [1218, 626]] },
 };

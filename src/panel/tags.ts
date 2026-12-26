@@ -57,7 +57,7 @@ export function buildTags(bench: Bench, { changed, height, closeList }: Actions)
     panel.hidden = false;
     Object.assign(panel.style, {
       left: `${clamp(columnX(i) - panel.offsetWidth / 2, 6, 1002 - panel.offsetWidth)}px`,
-      top: `${Math.min(502, height() - 4 - panel.offsetHeight)}px`,
+      top: `${Math.min(516, height() - 4 - panel.offsetHeight)}px`,
     });
   }
 

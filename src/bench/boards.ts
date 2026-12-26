@@ -40,7 +40,7 @@ export const BOARDS: Record<BoardName, readonly Point[]> = {
 
 /** Terminals that stay in reach whichever board is out. */
 export const TERMINALS: readonly Point[] = [
-  ...on('Scope', [{ id: 'comp', name: '1 kHz', node: 'comp', at: [505, 424] }, { id: 'comp-gnd', name: 'GND', node: 'gnd', at: [454, 424] }]),
+  ...on('Scope', [{ id: 'comp', name: '1 kHz', node: 'comp', at: [505, 426] }, { id: 'comp-gnd', name: 'GND', node: 'gnd', at: [454, 426] }]),
   ...on('Generator', [{ id: 'gen-out', name: 'Output', node: 'input', at: [0, 0] }, { id: 'gen-sync', name: 'Sync', node: 'sync', at: [1, 0] }, { id: 'gen-gnd', name: 'GND', node: 'gnd', at: [2, 0] }]),
 ];
 

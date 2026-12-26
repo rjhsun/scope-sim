@@ -22,7 +22,7 @@ export function buildPanel(state: PanelState, { changed, press, open, autoScale,
 
   // Horizontal
   $('g-horizontal').append(knob({
-    name: 'Time per division', size: 50, marks: 'time', text: () => `${si(settings().tdiv, 's')} per division`, fine: () => state.fine.time,
+    name: 'Time per division', size: 58, marks: 'time', text: () => `${si(settings().tdiv, 's')} per division`, fine: () => state.fine.time,
     turn: (n) => {
       const { tdiv } = settings();
       settings().tdiv = clamp(state.fine.time ? tdiv * 0.98 ** n : step125(tdiv, -n), ...LIMITS.tdiv);
@@ -32,20 +32,20 @@ export function buildPanel(state: PanelState, { changed, press, open, autoScale,
     },
     push: () => { state.fine.time = !state.fine.time; toast(state.fine.time ? 'Fine time scale' : 'Coarse time scale'); },
   }), knob({
-    name: 'Horizontal position', size: 34, marks: 'side', travel: 2, quick: true, text: () => si(settings().delay, 's'),
+    name: 'Horizontal position', size: 40, marks: 'side', travel: 2, quick: true, text: () => si(settings().delay, 's'),
     turn: (n) => { settings().delay -= (n * settings().tdiv) / 20; toast(`Trigger delay ${si(settings().delay, 's')}`); changed(); },
     push: () => { settings().delay = 0; changed(); },
   }));
 
   // Run control
-  const run = key('Run / Stop', () => press(state.mode === 'stop' ? 'run' : 'stop'));
-  const single = key('Single', () => press('single'));
+  const run = key('Run\nStop', () => press(state.mode === 'stop' ? 'run' : 'stop'), { className: 'key large split', ariaLabel: 'Run / Stop' });
+  const single = key('Single', () => press('single'), { className: 'key large' });
   watch(() => {
     run.classList.toggle('lit', state.mode !== 'single');
     run.style.setProperty('--lamp', state.mode === 'run' ? '#6fe58a' : '#ff8b80');
     single.classList.toggle('lit', state.mode === 'single');
   });
-  $('g-run').append(run, single, key('Auto Scale', autoScale), key('Default Setup', defaultSetup));
+  $('g-run').append(key('Auto\nScale', autoScale, { ariaLabel: 'Auto Scale' }), key('Default\nSetup', defaultSetup, { ariaLabel: 'Default Setup' }), run, single);
 
   // Tools
   for (const name of ['measure', 'cursors', 'math', 'acquire', 'display', 'utility'] as const) {
@@ -72,7 +72,7 @@ export function buildPanel(state: PanelState, { changed, press, open, autoScale,
       button.ariaPressed = String(channel().on);
     });
     $('g-vertical').append(el('div', { className: 'column' }, knob({
-      name: `Channel ${i + 1} volts per division`, size: 50, marks: 'volts', color: COLORS[i]!, fine: () => state.fine.channels[i]!,
+      name: `Channel ${i + 1} volts per division`, size: 58, marks: 'volts', color: COLORS[i]!, fine: () => state.fine.channels[i]!,
       text: () => `${si(shownVolts(settings(), i), 'V')} per division`,
       turn: (n) => {
         const { scale } = channel();
@@ -82,7 +82,7 @@ export function buildPanel(state: PanelState, { changed, press, open, autoScale,
       },
       push: () => { state.fine.channels[i] = !state.fine.channels[i]; toast(`${name} ${state.fine.channels[i] ? 'fine' : 'coarse'} scale`); },
     }), button, knob({
-      name: `Channel ${i + 1} position`, size: 32, marks: 'height', color: COLORS[i]!, travel: 2, quick: true, text: () => `${channel().pos.toFixed(2)} divisions`,
+      name: `Channel ${i + 1} position`, size: 40, marks: 'height', color: COLORS[i]!, travel: 2, quick: true, text: () => `${channel().pos.toFixed(2)} divisions`,
       turn: (n) => {
         channel().pos = clamp(Math.round((channel().pos + n * 0.05) * 100) / 100, -LIMITS.pos, LIMITS.pos);
         toast(`${name} position ${si(channel().pos * shownVolts(settings(), i), 'V')}`);
@@ -109,7 +109,7 @@ export function buildPanel(state: PanelState, { changed, press, open, autoScale,
     mode.title = mode.ariaLabel = `Trigger mode, ${settings().trigger.mode}`;
   });
   $('g-trigger').append(knob({
-    name: 'Trigger level', size: 38, travel: 2, quick: true, caption: 'Level', color: '#ffb25e',
+    name: 'Trigger level', size: 40, travel: 2, quick: true, caption: 'Level', color: '#ffb25e',
     text: () => `${si(shownLevel(settings()), 'V')} on ${SOURCES[settings().trigger.source]}`,
     turn: (n) => { turnLevel(state, n); changed(); },
     push: () => press('middle'),
@@ -117,8 +117,10 @@ export function buildPanel(state: PanelState, { changed, press, open, autoScale,
 
   ['1', '2', '3', '4', 'EXT'].forEach((name, i) => {
     const input = el('div', { className: 'bnc', style: `left:${554 + 88 * i}px` }, el('span', {}, name));
-    input.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="19" fill="none" stroke="${i === 4 ? '#8b94a0' : COLORS[i]}" stroke-width="2.500"/>
-      <path d="M21 4l14.700 8.500v17L21 38 6.300 29.500v-17z" fill="url(#steel)" stroke="#59626d" stroke-width=".8"/><circle cx="21" cy="21" r="12.500" fill="url(#steel)" stroke="#4b535d"/><circle cx="21" cy="21" r="8" fill="#1b1e23"/><circle cx="21" cy="21" r="2.500" fill="#e2c264"/></svg>`);
+    // The metal collar of the plug covers the jack, as it does on a real scope.
+    input.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="24.500" fill="#14171b" stroke="${i === 4 ? '#8b94a0' : COLORS[i]}" stroke-width="3.500"/>
+      <circle cx="27" cy="27" r="21" fill="url(#steel)" stroke="#4b535d"/><circle cx="27" cy="27" r="18.700" fill="none" stroke="#5d666f" stroke-width="3.600" stroke-dasharray="1.400 1.537"/>
+      <circle cx="27" cy="27" r="16.300" fill="url(#steel)" stroke="#6b747e" stroke-width=".8"/><circle cx="27" cy="27" r="12" fill="#23272d" stroke="#4b535d"/></svg>`);
     $('bncs').append(input);
   });
 }

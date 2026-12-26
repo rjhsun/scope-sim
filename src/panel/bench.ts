@@ -94,7 +94,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     }));
     const fault = $('fault');
     // Beside or above the board, so both clips stay in view.
-    Object.assign(fault.style, layout === 'wide' ? { left: '578px', top: '602px', width: '424px' } : { left: `${x}px`, top: `${y - 42}px`, width: `${PCB.w}px` });
+    Object.assign(fault.style, layout === 'wide' ? { left: '578px', top: '616px', width: '424px' } : { left: `${x}px`, top: `${y - 42}px`, width: `${PCB.w}px` });
     if (bench.shorted) {
       const say = ({ probe, point }: Contact) => `clip ${probe < 4 ? probe + 1 : 'EXT'} on ${pointAt(point).name}`;
       const text = `${say(bench.shorted.live)} and ${say(bench.shorted.other)} meet in the scope. The board shut down.`;
@@ -143,7 +143,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
 
   // -------------------------------------------------------------- Probes
 
-  const home = (i: number): Spot => ({ x: columnX(i) - 16, y: 594 });
+  const home = (i: number): Spot => ({ x: columnX(i) - 16, y: 608 });
   function tipSpot(i: number): Spot {
     const { tip } = bench.probes[i]!;
     return tip === null ? loose[i]!.tip ?? home(i) : spotOf(pointAt(tip));
@@ -191,7 +191,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
   function drawProbes(): void {
     bench.probes.forEach((probe, i) => {
       const { cables, edge, lead, clip, tip } = hands[i]!;
-      const plug = { x: columnX(i), y: 497 };
+      const plug = { x: columnX(i), y: 511 };
       const p = tipSpot(i);
       const c = clipSpot(i);
       // Keep the body within 65 degrees of vertical, above a board point and below a scope terminal.
@@ -319,7 +319,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     list.style.setProperty('--ring', COLORS[i]!);
     list.ariaLabel = `Points for ${heading}`;
     list.hidden = false;
-    const [left, bottom] = layout === 'wide' ? [580, 644] : [LAYOUTS.tall.pcb[0] - 8 - list.offsetWidth, 692];
+    const [left, bottom] = layout === 'wide' ? [580, 658] : [LAYOUTS.tall.pcb[0] - 8 - list.offsetWidth, 706];
     Object.assign(list.style, { left: `${left}px`, top: `${bottom - list.offsetHeight}px` });
     (items.find((item) => item.classList.contains('on')) ?? items[1])?.focus();
     list.onkeydown = (event) => {
