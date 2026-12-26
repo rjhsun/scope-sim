@@ -1,8 +1,9 @@
-# Builds the site and publishes it at /scope-sim/. Start it by hand from the Actions tab.
-# Set Settings > Pages > Source to "GitHub Actions" once, before the first run.
+# Publishes the site at /scope-sim/ after every push to main, once the unit tests pass.
 name: Build and deploy to GitHub Pages
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:

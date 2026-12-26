@@ -374,7 +374,7 @@ Finger dragging, speed and VoiceOver passed a check by hand on a real iPad on 20
 | Git for Windows | Suggested | Commits from the command line | Free, GPL 2 |
 | ngspice | Optional | Independent check of the circuit models in step 2 | Free, mostly BSD |
 
-The site is live at https://rjhsun.github.io/scope-sim/. The publishing workflow runs only when started by hand from the Actions tab.
+The site is live at https://rjhsun.github.io/scope-sim/. Every push to `main` publishes it once the unit tests pass. Run `pnpm test:browser` before a push that changes the page.
 
 Fallbacks without the last two:
 

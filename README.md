@@ -22,7 +22,7 @@ pnpm dev
 
 Install the test browsers once with `pnpm exec playwright install --only-shell chromium webkit`.
 
-Start the workflow in `.github/workflows/pages.yml` from the Actions tab to publish a new version of the site.
+Every push to `main` publishes the site once the unit tests pass. Run `pnpm test:browser` first after a change to the page.
 
 ## Files
 
