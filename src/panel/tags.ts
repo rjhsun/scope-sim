@@ -9,6 +9,8 @@ export const PROBE_NAMES = ['Probe 1', 'Probe 2', 'Probe 3', 'Probe 4', 'EXT pro
 export const columnX = (i: number): number => 598 + 88 * i;
 /** How far the compensation screw turns either way. */
 const MOST_TRIM = 0.4;
+/** Where the slot of a screw points, in degrees. The right place differs from probe to probe. */
+const slot = ({ probes }: Bench, i: number): number => 40 + 67 * i + probes[i]!.trim * 900;
 
 const LEAD = '<svg viewBox="0 0 18 14"><path d="M2 3c5 0 3 8 8 8s3-6 6-6"/></svg>';
 const SPRING = '<svg viewBox="0 0 18 14"><path d="M1 7h3l1.500-4 2.500 8 2.500-8 2.500 8 1.500-4h3"/></svg>';
@@ -26,7 +28,8 @@ export function buildTags(bench: Bench, { changed, setSpring, height, closeList 
   const setTen = (i: number, ten: boolean) => { bench.probes[i]!.ten = ten; changed(); refresh(); };
   const screw = (which: () => number, size: number, name: string) => {
     const made = knob({
-      name, size, travel: 3, quick: true, text: () => 'Adjust while watching a square wave',
+      name, size, travel: 3, quick: true, angle: () => slot(bench, which()),
+      text: () => { const angle = Math.round(slot(bench, which())); return `${Math.abs(angle)} degrees ${angle < 0 ? 'counterclockwise' : 'clockwise'}`; },
       turn: (n) => {
         const probe = bench.probes[which()]!;
         probe.trim = clamp(Math.round((probe.trim + n * 0.01) * 100) / 100, -MOST_TRIM, MOST_TRIM);

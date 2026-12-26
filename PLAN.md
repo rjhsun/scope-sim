@@ -126,7 +126,7 @@ The keyboard path is a menu on each tip and clip that lists the test points and 
 
 The scope panel has a 1 kHz square wave terminal and a ground terminal for compensation.
 
-A tip reads every point that it passes during a drag. A clip connects only when let go, so it can cross live points safely. Outputs of the scope and the generator refuse a ground clip.
+A tip reads every point that it passes during a drag. A clip connects only when let go, so it can cross live points safely.
 
 A new board sends its probes back to rest. Probes on the scope and generator terminals stay.
 
@@ -159,9 +159,13 @@ Sync gives the EXT input a purpose, such as a stable trigger for a noisy signal.
 | Leave the tip open | Small mains hum |
 | Leave every ground off | The board floats and hum rides on the signal |
 | Use the long ground lead on a fast edge | Ringing near 100 MHz. The short spring removes most of it |
-| Clip a ground lead to a live node | The node shorts to earth. The board shuts down and explains why. Press Reset to continue |
+| Clip to a supply point while another clip holds the board | The point shorts to earth through the scope. The board shuts down and names both clips. Press Reset board to continue |
+| Clip to a signal point while another clip holds the board | The point reads 0 V. The rest of the board keeps working |
+| Clip to a live point as the only clip | The point becomes the reference. The board floats, so its own ground reads below 0 V |
 
 All channel grounds join inside the scope and connect to earth. A single missing clip therefore still gives a trace when another clip or the generator grounds the board, but fast edges ring more. A clip on another instrument does not ground a board that has its own supply.
+
+The Filter board shares its ground with the generator, so it is earthed without a clip. Digital, Power and Mystery have isolated supplies. Only the points of the Power board can deliver enough current to shut a board down.
 
 ## Challenges
 
@@ -237,7 +241,8 @@ This choice brings four benefits:
 Further rules:
 
 - Make repeating sources periodic, including long patterns for data and rare glitches. Solve their steady state directly so slow AC coupling needs no warmup.
-- Start one shot sources, such as the push button, from rest.
+- Start one shot sources, such as the push button, from rest. Keep the last 20 s of presses, so a new press never changes a finished one.
+- Give every instrument its own small clock error. Untriggered traces then drift, and a fast clock on a slow time scale shows a slow alias.
 - Precompute one cycle of nonlinear circuits, such as the rectifier, and treat it as piecewise linear.
 - Reduce time to a phase within the period before evaluating. Keep whole seconds apart from the fraction. This keeps picosecond precision after hours of running.
 - Seed the noise so tests repeat.
@@ -257,7 +262,8 @@ Further rules:
 | 1 kHz terminal | 2.5 V behind 1 kΩ |
 | Logic outputs | 3.3 V behind 25 Ω. Clock edges take 2 ns |
 | Rare glitch | 40 ns wide, once in 199 cycles of a 1 MHz line |
-| Push button | Bounces for about 1 ms, then stays low for 0.25 s |
+| Push button | Bounces for about 1 ms, then stays low while a finger holds it, for at least 50 ms |
+| Clocks | Generator 20 ppm fast. 1 kHz terminal, Digital and Mystery boards 13 to 30 ppm off. Converter 0.4 percent slow |
 | Rectifier | 12.6 V peak into 2.2 mF with a 0.42 A load |
 | Converter | 12 V to 5 V at 100 kHz, with about 30 MHz of ringing at its switch |
 

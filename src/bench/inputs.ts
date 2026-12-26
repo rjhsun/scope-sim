@@ -1,17 +1,20 @@
 import { Network } from '../circuit/network';
 import type { Response } from '../circuit/network';
-import { HUM, connect, load } from '../circuit/probe';
+import { HUM, PARTS, connect, load } from '../circuit/probe';
 import type { FrontEnd } from '../circuit/probe';
 import { drive, inverted } from '../circuit/signal';
 import type { Signal } from '../circuit/signal';
-import type { Instant } from '../signals/time';
-import { groundOf, nodeAt } from './bench';
+import { wiringOf } from './bench';
 import type { Bench } from './bench';
+import type { Push } from './button';
 import { CIRCUITS } from './circuits';
 
 /** The channel settings that change what the scope receives. */
 export type Front = FrontEnd & { invert: boolean };
 const EXT: Front = { coupling: 'DC', limit: false, invert: false };
+
+/** Resistance of the wires between two clips, in ohms. */
+const TIE = 0.5;
 
 const solved = new Map<string, Map<string, Response>>();
 const driven = new Map<string, Signal>();
@@ -26,31 +29,34 @@ function once<T>(store: Map<string, T>, key: string, make: () => T): T {
   return value;
 }
 
-/** What CH1 to CH4 and EXT receive. The button starts its event at the moment pressed. */
-export function inputsFor(bench: Bench, fronts: readonly Front[], pressed: Instant | null = null): Signal[] {
-  return bench.probes.map(({ ten, trim, tip }, index) => {
+/** What CH1 to CH4 and EXT receive. */
+export function inputsFor(bench: Bench, fronts: readonly Front[], pushes: readonly Push[] = []): Signal[] {
+  const wirings = bench.probes.map((_, i) => wiringOf(bench, i));
+  return bench.probes.map(({ ten, trim }, index) => {
     const { coupling, limit, invert } = fronts[index] ?? EXT;
-    const node = tip === null ? null : nodeAt(bench, tip);
-    const circuit = node === null || node === 'gnd' ? null : CIRCUITS[node];
-    const ground = groundOf(bench, index);
-    // Other probes load the same circuit.
-    const others = circuit ? bench.probes.flatMap((other, i) => {
-      const at = other.tip === null || i === index ? 'gnd' : nodeAt(bench, other.tip);
-      return at !== 'gnd' && CIRCUITS[at] === circuit ? [{ at, ten: other.ten, trim: other.ten ? other.trim : 0 }] : [];
-    }) : [];
+    const { tip, ground, back, earth, loose, tied } = wirings[index]!;
+    const circuits = [...new Set([tip, earth, ...tied].flatMap((node) => (node === null || node === 'gnd' ? [] : [CIRCUITS[node]])))];
+    // Other probes load the same circuits.
+    const others = bench.probes.flatMap((other, i) => {
+      const at = wirings[i]!.tip;
+      return i !== index && at !== null && at !== 'gnd' && circuits.includes(CIRCUITS[at]) ? [{ at, ten: other.ten, trim: other.ten ? other.trim : 0 }] : [];
+    });
 
-    const setup = JSON.stringify([circuit?.name, node, ten, ten ? trim : 0, ground, coupling, limit, others]);
+    const setup = JSON.stringify([circuits.map(({ name }) => name), tip, ten, ten ? trim : 0, ground, back, earth, tied, coupling, limit, others]);
     const responses = once(solved, setup, () => {
       const net = new Network();
-      circuit?.build(net);
-      others.forEach((other, i) => load(net, `other${i}`, other, other.at));
-      return net.respond(connect(net, 'probe', { ten, trim }, ground, { coupling, limit }, node ?? undefined));
+      for (const circuit of circuits) circuit.build(net);
+      for (const node of tied) net.resistor(node, earth, TIE);
+      // The supply of a loose board leaks to earth, and its own ground moves with it.
+      if (loose) net.resistor(earth, 'gnd', PARTS.leakResistance).capacitor(earth, 'gnd', PARTS.leakCapacitance);
+      others.forEach((other, i) => load(net, `other${i}`, other, other.at, earth));
+      return net.respond(connect(net, 'probe', { ten, trim }, ground, { coupling, limit }, tip ?? undefined, back));
     });
-    const controls = { generator: bench.generator, pressed };
-    return once(driven, JSON.stringify([setup, circuit?.uses && controls[circuit.uses], invert]), () => {
+    const controls = { generator: bench.generator, pushes };
+    return once(driven, JSON.stringify([setup, circuits.map(({ uses }) => uses && controls[uses]), invert]), () => {
       const signal = drive(responses, {
-        ...circuit?.waves(controls),
-        ...(node === null ? { 'probe.pickup': HUM.pickup } : {}),
+        ...Object.assign({}, ...circuits.map((circuit) => circuit.waves(controls))),
+        ...(tip === null ? { 'probe.pickup': HUM.pickup } : {}),
         ...(ground === 'floating' ? { 'probe.float': HUM.float } : {}),
       });
       return invert ? inverted(signal) : signal;

@@ -3,7 +3,8 @@ import { PARTS } from '../circuit/probe';
 import { tau } from '../circuit/complex';
 import { bits, levels, polyline, pulses, sine, steady, sum, triangle } from '../signals/wave';
 import type { Point, Wave } from '../signals/wave';
-import type { Instant } from '../signals/time';
+import { between } from '../signals/time';
+import type { Push } from './button';
 import { OUTPUT_RESISTANCE, output, sync } from './generator';
 import type { Generator } from './generator';
 
@@ -16,8 +17,7 @@ export type Node =
 /** What the sources depend on, besides fixed values. */
 export interface Controls {
   generator: Generator;
-  /** When the push button was last pressed. */
-  pressed: Instant | null;
+  pushes: readonly Push[];
 }
 
 export interface Circuit {
@@ -26,13 +26,24 @@ export interface Circuit {
   waves: (controls: Controls) => Record<string, Wave>;
   /** The control that changes the waves, if any. */
   uses?: keyof Controls;
+  /** Whether it can deliver enough current to shut its board down. */
+  supply?: true;
 }
+
+/**
+ * Period of each clock beside an exact one, which the scope has. Separate instruments therefore drift past each other,
+ * and a fast clock on a slow time scale shows a slow alias.
+ */
+const TERMINAL = 1 + 30e-6;
+const MCU = 1 + 13e-6;
+const CONVERTER = 1.004;
+const MYSTERY = 1 - 17e-6;
 
 /** An output with some resistance and nothing else around it. */
 const driver = (node: Node, ohms: number, wave: Wave | ((controls: Controls) => Wave), uses?: keyof Controls): Circuit => ({
   name: node,
-  build: (net) => { net.source('driver', 'driven').resistor('driven', node, ohms); },
-  waves: (controls) => ({ driver: typeof wave === 'function' ? wave(controls) : wave }),
+  build: (net) => { net.source(`${node}.source`, `${node}.inside`).resistor(`${node}.inside`, node, ohms); },
+  waves: (controls) => ({ [`${node}.source`]: typeof wave === 'function' ? wave(controls) : wave }),
   ...(uses ? { uses } : {}),
 });
 
@@ -57,12 +68,12 @@ const LOGIC = 3.3;
 const logic = { low: 0, high: LOGIC };
 /** Three characters at 115200 baud. */
 const DATA = '0101001101' + '0110010101' + '0001101001';
-export const BIT_TIME = 8.68e-6;
+export const BIT_TIME = 8.68e-6 * MCU;
 /** One cycle in this many carries an extra pulse. */
 export const GLITCH = { every: 199, at: 0.7e-6, width: 40e-9 };
 
 function ready(): Wave {
-  const period = 1e-6;
+  const period = 1e-6 * MCU;
   const changes: Point[] = [];
   for (let i = 0; i < GLITCH.every; i++) {
     const start = i * period + 1e-8;
@@ -72,14 +83,17 @@ function ready(): Wave {
   return levels(changes, 4e-9, { period: GLITCH.every * period });
 }
 
-/** Contacts bounce on the way down and on the way up. Times count from the press. */
+/** Contacts bounce on the way down and on the way up. */
 export const BOUNCES = [0, 1.1e-4, 1.8e-4, 4.2e-4, 5e-4, 9.3e-4, 9.8e-4];
-const HELD = 0.25;
-function button({ pressed }: Controls): Wave {
-  if (!pressed) return steady(LOGIC);
-  const release = [0, 9e-5, 1.6e-4].map((t) => HELD + t);
-  const changes = [...BOUNCES, ...release].map((t, i): Point => [t, i % 2 ? LOGIC : 0]);
-  return levels(changes, 1e-7, { before: LOGIC, start: pressed });
+const RELEASE = [0, 9e-5, 1.6e-4];
+function button({ pushes }: Controls): Wave {
+  const [first] = pushes;
+  if (!first) return steady(LOGIC);
+  const times = pushes.flatMap(({ down, up }) => {
+    const [from, to] = [between(first.down, down), up && between(first.down, up)];
+    return [...BOUNCES.map((t) => from + t), ...(to === null ? [] : RELEASE.map((t) => to + t))];
+  });
+  return levels(times.map((t, i): Point => [t, i % 2 ? LOGIC : 0]), 1e-7, { before: LOGIC, start: first.down });
 }
 
 // ---------------------------------------------------------------- Power board
@@ -103,22 +117,23 @@ function rectified(): Wave {
 /** A buck converter. Stray inductance rings at its switch, and the output capacitor is not ideal. */
 const converter: Circuit = {
   name: 'converter',
+  supply: true,
   build: (net) => {
     net.source('bridge', 'bridge').inductor('bridge', 'switch', 50e-9).resistor('bridge', 'switch', 25).capacitor('switch', 'gnd', 560e-12)
       .inductor('switch', 'coil', 10e-6).resistor('coil', 'rail', 0.05).resistor('switch', 'winding', 50).capacitor('winding', 'rail', 20e-12)
       .resistor('rail', 'plate', 0.01).inductor('plate', 'inner', 3e-9).capacitor('inner', 'gnd', 100e-6)
       .resistor('rail', 'gnd', 5);
   },
-  waves: () => ({ bridge: pulses({ period: 1e-5, width: 4.2e-6, low: 0, high: 12, rise: 8e-9 }) }),
+  waves: () => ({ bridge: pulses({ period: 1e-5 * CONVERTER, width: 4.2e-6 * CONVERTER, low: 0, high: 12, rise: 8e-9 }) }),
 };
 
 // ---------------------------------------------------------------- Mystery board
 
 /** Eight cycles of a sine, then silence. Straight pieces stay within 0.3 percent of the curve. */
 function toneBurst(): Wave {
-  const [freq, cycles, perCycle] = [16e3, 8, 40];
+  const [freq, cycles, perCycle] = [16e3 / MYSTERY, 8, 40];
   const points = Array.from({ length: cycles * perCycle + 1 }, (_, i): Point => [i / perCycle / freq, 1.2 * Math.sin((tau * (i % perCycle)) / perCycle)]);
-  return polyline(points, 2e-3);
+  return polyline(points, 2e-3 * MYSTERY);
 }
 
 // ---------------------------------------------------------------- Every node
@@ -129,17 +144,17 @@ export const CIRCUITS: Record<Node, Circuit> = {
   buffer: filter,
   divider: filter,
   sync: driver('sync', OUTPUT_RESISTANCE, ({ generator }) => sync(generator), 'generator'),
-  comp: driver('comp', 1000, pulses({ period: 1e-3, width: 5e-4, low: 0, high: 2.5, rise: 5e-7 })),
-  clock: driver('clock', 25, pulses({ period: 1e-7, width: 5e-8, ...logic, rise: 2e-9 })),
-  pwm: driver('pwm', 25, pulses({ period: 5e-5, width: 1.75e-5, ...logic, rise: 5e-9 })),
-  data: driver('data', 25, bits(DATA, BIT_TIME, 1e-8, { ...logic, period: 1e-3 })),
+  comp: driver('comp', 1000, pulses({ period: 1e-3 * TERMINAL, width: 5e-4 * TERMINAL, low: 0, high: 2.5, rise: 5e-7 })),
+  clock: driver('clock', 25, pulses({ period: 1e-7 * MCU, width: 5e-8 * MCU, ...logic, rise: 2e-9 })),
+  pwm: driver('pwm', 25, pulses({ period: 5e-5 * MCU, width: 1.75e-5 * MCU, ...logic, rise: 5e-9 })),
+  data: driver('data', 25, bits(DATA, BIT_TIME, 1e-8, { ...logic, period: 1e-3 * MCU })),
   ready: driver('ready', 25, ready()),
-  button: driver('button', 1000, button, 'pressed'),
-  rectifier: driver('rectifier', 0.2, rectified()),
+  button: driver('button', 1000, button, 'pushes'),
+  rectifier: { ...driver('rectifier', 0.2, rectified()), supply: true },
   switch: converter,
   rail: converter,
-  mysteryA: driver('mysteryA', 50, sum(steady(0.6), triangle(0.7, 1 / 3200))),
-  mysteryB: driver('mysteryB', 50, sum(sine(1, 20e3), sine(0.05, 26e3))),
-  mysteryC: driver('mysteryC', 50, pulses({ period: 4e-6, width: 0.48e-6, low: -0.4, high: 1.4, rise: 2e-8 })),
+  mysteryA: driver('mysteryA', 50, sum(steady(0.6), triangle(0.7, MYSTERY / 3200))),
+  mysteryB: driver('mysteryB', 50, sum(sine(1, 20e3 / MYSTERY), sine(0.05, 26e3 / MYSTERY))),
+  mysteryC: driver('mysteryC', 50, pulses({ period: 4e-6 * MYSTERY, width: 0.48e-6 * MYSTERY, low: -0.4, high: 1.4, rise: 2e-8 })),
   mysteryD: driver('mysteryD', 50, toneBurst()),
 };

@@ -16,7 +16,8 @@ export interface Point {
 }
 
 type Entry = Omit<Point, 'place' | 'pad'> & { pad?: true };
-const ground = (id: string, x: number, y: number): Entry => ({ id, name: 'GND', node: 'gnd', at: [x, y] });
+/** The last digit of the id is the number on the board. */
+const ground = (id: string, x: number, y: number): Entry => ({ id, name: `GND ${id.at(-1)}`, node: 'gnd', at: [x, y] });
 /** A test point comes with a small ground pad beside it. */
 const point = (id: string, name: string, x: number, y: number, node: Node): Entry[] => [
   { id, name, node, at: [x, y] },
@@ -39,13 +40,13 @@ export const BOARDS: Record<BoardName, readonly Point[]> = {
   ]),
   Mystery: on('Mystery', [
     ...point('m-a', 'A', 140, 58, 'mysteryA'), ...point('m-b', 'B', 235, 58, 'mysteryB'), ...point('m-c', 'C', 330, 58, 'mysteryC'), ...point('m-d', 'D', 425, 58, 'mysteryD'),
-    ground('m-g1', 187, 104), ground('m-g2', 282, 104), ground('m-g3', 377, 104), ground('m-g4', 472, 104), ground('m-g5', 92, 104),
+    ground('m-g1', 92, 104), ground('m-g2', 187, 104), ground('m-g3', 282, 104), ground('m-g4', 377, 104), ground('m-g5', 472, 104),
   ]),
 };
 
 /** Terminals that stay in reach whichever board is out. */
 export const TERMINALS: readonly Point[] = [
-  ...on('Scope', [{ id: 'comp', name: '1 kHz', node: 'comp', at: [454, 424] }, { id: 'comp-gnd', name: 'GND', node: 'gnd', at: [505, 424] }]),
+  ...on('Scope', [{ id: 'comp', name: '1 kHz', node: 'comp', at: [505, 424] }, { id: 'comp-gnd', name: 'GND', node: 'gnd', at: [454, 424] }]),
   ...on('Generator', [{ id: 'gen-out', name: 'Output', node: 'input', at: [0, 0] }, { id: 'gen-sync', name: 'Sync', node: 'sync', at: [1, 0] }, { id: 'gen-gnd', name: 'GND', node: 'gnd', at: [2, 0] }]),
 ];
 

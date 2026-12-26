@@ -165,9 +165,14 @@ export function periodOf(signal: Signal): number | null {
   return periods.size === 1 && Number.isFinite(period) ? period! : null;
 }
 
-/** The start of the first single event after one moment and up to another. */
+/** The first change of a single event after one moment and up to another. */
 export function eventIn(signal: Signal, after: Instant, until: Instant): Instant | null {
-  const starts = gridsOf(signal).filter(({ period, start }) => !Number.isFinite(period) && between(after, start) > 0 && between(start, until) >= 0)
-    .map(({ start }) => start).sort((a, b) => between(b, a));
-  return starts[0] ?? null;
+  const span = between(after, until);
+  const waits = gridsOf(signal).flatMap(({ period, start, at }) => {
+    if (Number.isFinite(period)) return [];
+    const from = between(start, after);
+    const next = at.find((t) => t > from);
+    return next !== undefined && next - from <= span ? [next - from] : [];
+  });
+  return waits.length ? later(after, Math.min(...waits)) : null;
 }

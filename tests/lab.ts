@@ -1,5 +1,6 @@
 import { startBench } from '../src/bench/bench';
-import type { Bench } from '../src/bench/bench';
+import type { Bench, BenchProbe } from '../src/bench/bench';
+import type { BoardName } from '../src/bench/boards';
 import type { Generator } from '../src/bench/generator';
 import { through } from '../src/circuit/signal';
 import type { Signal } from '../src/circuit/signal';
@@ -20,6 +21,13 @@ export function wired(generator: Generator): Bench {
   const bench = startBench();
   bench.probes.forEach((probe, i) => Object.assign(probe, { trim: 0, tip: ['gen-out', 'gen-sync'][i] ?? null, clip: i < 2 ? 'gen-gnd' : null }));
   return { ...bench, generator };
+}
+
+/** A bench with one board and probes in given places. Trimmers are right unless a test turns them. */
+export function benchWith(board: BoardName, ...probes: Partial<BenchProbe>[]): Bench {
+  const bench = { ...startBench(), board };
+  bench.probes = bench.probes.map((probe, i) => ({ ...probe, trim: 0, tip: null, clip: null, ...probes[i] }));
+  return bench;
 }
 
 /** A scope with one signal on CH1, and a clock that ticks like a screen. */

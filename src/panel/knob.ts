@@ -24,6 +24,8 @@ export interface KnobOptions {
   turn: (steps: number) => void;
   push?: () => void;
   text: () => string;
+  /** Where the knob points, in degrees. Without it the knob turns forever. */
+  angle?: () => number;
   /** Whether the knob is set to fine steps. */
   fine?: () => boolean;
 }
@@ -44,12 +46,12 @@ let scale = 1;
 export const setKnobScale = (value: number): void => { scale = value; };
 
 /** Clockwise is up, right, around to the right, scroll up and arrow up. A press without a turn is a push. */
-export function knob({ name, size, color, caption, marks, travel = 16, quick = false, list, turn, push, text, fine }: KnobOptions): HTMLElement {
+export function knob({ name, size, color, caption, marks, travel = 16, quick = false, list, turn, push, text, angle, fine }: KnobOptions): HTMLElement {
   const cap = el('i');
   const dial = el('div', { className: 'knob', tabIndex: 0, title: name, role: 'spinbutton', 'aria-label': name, style: `width:${size}px;height:${size}px;${color ? `--ring:${color}` : ''}` }, cap);
   /** Degrees and drag distance for one step. */
   const pace = () => (list ? (list() ? { notch: 24, reach: 14 } : { notch: 9, reach: 2 }) : { notch: quick ? 9 : 20, reach: travel });
-  let angle = 0;
+  let turned = 0;
   let last = 0;
   /** The wheel and keys speed up when used quickly. A drag always moves by distance. */
   const step = (direction: number, dragged = false) => {
@@ -57,8 +59,8 @@ export function knob({ name, size, color, caption, marks, travel = 16, quick = f
     const gap = time - last;
     last = time;
     turn(direction * (quick && !dragged ? (gap < 45 ? 4 : gap < 110 ? 2 : 1) : 1));
-    angle += direction * pace().notch;
-    cap.style.transform = `rotate(${angle}deg)`;
+    turned += direction * pace().notch;
+    if (!angle) cap.style.transform = `rotate(${turned}deg)`;
     refresh();
   };
   const press = () => { push?.(); refresh(); };
@@ -122,6 +124,7 @@ export function knob({ name, size, color, caption, marks, travel = 16, quick = f
   });
   watch(() => {
     dial.setAttribute('aria-valuetext', text());
+    if (angle) cap.style.transform = `rotate(${angle()}deg)`;
     if (fine) dial.classList.toggle('fine', fine());
   });
   if (!marks && caption === undefined) return dial;

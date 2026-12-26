@@ -16,13 +16,13 @@ const hangingResistor = (x: number, y: number, name: string): string => `${wire(
 const inductor = (x: number, y: number, name: string): string => `${symbol(`M${x - 24} ${y}a8 8 0 0 1 16 0a8 8 0 0 1 16 0a8 8 0 0 1 16 0`)}${words(x, y - 14, name)}`;
 
 /** Where the push button sits on the Digital board. */
-export const BUTTON = { x: 524, y: 58 };
+export const BUTTON = { x: 526, y: 100 };
 
 export const ART: Record<BoardName, string> = {
   Filter: `${wire('M0 50H462')}${words(6, 66, 'Gen', 'left')}${resistor(108, 50, '1.6 kΩ')}${capacitor(212, 50, '10 nF')}
     <path class="part" d="M252 28v44l40-22z"/>${words(266, 54, '2x')}
     ${resistor(381, 50, '1 MΩ')}${hangingResistor(462, 50, '1 MΩ')}`,
-  Digital: `${wire('M80 34H150V58M80 28H240V58M80 22H330V58M80 16H420V58M474 58H506')}${block(18, 8, 62, 58, 'MCU')}${words(BUTTON.x, BUTTON.y + 34, 'Press')}`,
+  Digital: `${wire('M80 34H150V58M80 28H240V58M80 22H330V58M80 16H420V58M474 58H526V84')}${block(18, 8, 62, 58, 'MCU')}${words(BUTTON.x, BUTTON.y + 33, 'Press')}`,
   Power: `${wire('M60 50H290M338 50H484')}${block(16, 32, 48, 36, 'AC in')}${block(170, 32, 62, 36, 'Switcher')}
     ${inductor(314, 50, '10 µH')}${capacitor(364, 50, '')}${block(474, 32, 40, 36, 'Load')}`,
   Mystery: `${wire('M140 36V58M235 36V58M330 36V58M425 36V58')}${block(106, 10, 354, 26, 'What comes out?')}`,

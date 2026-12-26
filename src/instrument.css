@@ -161,11 +161,10 @@
 .point circle + circle { fill: #2a2413; stroke: none; }
 .point.ground circle:first-child { fill: #c3cad3; stroke: #555d68; }
 .point.near circle:first-child { stroke: #fff; stroke-width: 5; }
-#bench .point text { font-size: 13px; }
-.point text { text-anchor: middle; font-weight: 600; fill: #fff; }
-.point.off-board text { fill: var(--ink); }
+#bench .name { font-size: 13px; text-anchor: middle; font-weight: 600; fill: #fff; stroke: #11604a; stroke-width: 3; paint-order: stroke; }
+#bench .name.off-board { fill: var(--ink); stroke: none; }
 .push { pointer-events: auto; cursor: pointer; }
-.push:focus-visible { outline: none; }
+.push:focus { outline: none; }
 .push:focus-visible .part { stroke: #fff; stroke-width: 2; }
 .push .cap { fill: #d6453d; stroke: #7c211c; stroke-width: 1.500; }
 .push:active .cap { fill: #a32c26; }
@@ -180,7 +179,7 @@
 .grab { pointer-events: auto; cursor: grab; touch-action: none; }
 .grab:active { cursor: grabbing; }
 .grab .hit { fill: transparent; }
-.grab:focus-visible { outline: none; }
+.grab:focus { outline: none; }
 .grab:focus-visible .hit { stroke: #fff; stroke-width: 2.500; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
 .grab .body { fill: var(--molded); stroke: light-dark(#e6ebf0, #aeb7c2); }
 .grab .sleeve { fill: light-dark(#77818d, #98a2ae); stroke: light-dark(#2b3037, #14171b); }
@@ -189,8 +188,9 @@
 .grab .slot { fill: #14171b; }
 .grab .slide { fill: #fff; }
 
-#fault { position: absolute; width: 566px; height: 140px; padding: 14px 24px; border-radius: 7px; background: #3a1216ee; color: #fff; font-size: 14px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; }
-#fault button { color: #111318; background: #fff; }
+#fault { position: absolute; width: 566px; height: 38px; padding: 0 5px 0 12px; border-radius: 7px 7px 0 0; background: #6d1a21; color: #fff; font-size: 12.500px; line-height: 1.250; display: flex; align-items: center; gap: 12px; }
+#fault p { margin: 0; flex: 1; }
+#fault button { flex: none; height: 28px; padding: 0 10px; color: #111318; background: #fff; }
 #tp-menu, #probe-panel { position: absolute; z-index: 5; padding: 4px; border-radius: 7px; background: var(--page); border: 1px solid var(--edge); box-shadow: 0 6px 20px #0005; font-size: 13px; }
 #tp-menu { display: grid; grid-auto-flow: column; grid-template-rows: repeat(8, 27px); }
 #tp-menu button { padding: 0 12px; border: 0; border-radius: 4px; background: none; text-align: left; white-space: nowrap; }

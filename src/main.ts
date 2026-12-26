@@ -111,7 +111,7 @@ function defaultSetup(): void {
 const benchView = buildBench(bench, changed);
 const coarseGenerator = buildGenerator(bench.generator, changed);
 /** Presses only count up, or an undo would press the button again. */
-function setBench({ generator, board, probes, shorted }: Bench): void {
+function setBench({ generator, board, probes, shorted }: Omit<Bench, 'presses' | 'held'>): void {
   Object.assign(bench.generator, generator);
   Object.assign(bench, { board, probes, shorted });
   coarseGenerator();

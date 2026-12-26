@@ -60,8 +60,9 @@ export const HUM: { pickup: Wave; float: Wave } = {
  * Add a probe and the input of its channel. Leave out the tip for one that touches nothing.
  * The voltage that the scope sees appears at the node `${name}.out`.
  * An open tip needs a source for `${name}.pickup`, and a floating board one for `${name}.float`.
+ * back is the point where the ground wire ends.
  */
-export function connect(net: Network, name: string, probe: Probe, ground: Ground, front: FrontEnd, tip?: string): string {
+export function connect(net: Network, name: string, probe: Probe, ground: Ground, front: FrontEnd, tip?: string, back = 'gnd'): string {
   const node = (part: string) => `${name}.${part}`;
   const [hot, cable, input, shell, out] = [tip ?? node('tip'), node('cable'), node('input'), node('shell'), node('out')];
 
@@ -79,10 +80,10 @@ export function connect(net: Network, name: string, probe: Probe, ground: Ground
   const inside = front.coupling === 'AC' ? input : cable;
   net.resistor(inside, shell, PARTS.inputResistance).capacitor(inside, shell, PARTS.inputCapacitance);
 
-  if (ground === 'lead' || ground === 'spring') net.inductor(shell, 'gnd', PARTS[ground]);
+  if (ground === 'lead' || ground === 'spring') net.inductor(shell, back, PARTS[ground]);
   else {
     net.inductor(shell, node('earth'), PARTS.shield);
-    if (ground === 'shared') net.resistor(node('earth'), 'gnd', PARTS.shieldLoss);
+    if (ground === 'shared') net.resistor(node('earth'), back, PARTS.shieldLoss);
     else {
       net.resistor(node('earth'), node('far'), PARTS.shieldLoss).source(node('float'), node('hum'))
         .resistor(node('far'), node('hum'), PARTS.leakResistance).capacitor(node('far'), node('hum'), PARTS.leakCapacitance);
@@ -95,13 +96,13 @@ export function connect(net: Network, name: string, probe: Probe, ground: Ground
 }
 
 /** Add what another probe on the same board does to a node, without its ground wire. */
-export function load(net: Network, name: string, probe: Probe, tip: string): void {
+export function load(net: Network, name: string, probe: Probe, tip: string, back = 'gnd'): void {
   if (probe.ten) {
-    net.resistor(tip, 'gnd', PARTS.tipResistance + PARTS.inputResistance)
-      .capacitor(tip, 'gnd', PARTS.tipCapacitance * (1 - (1 + probe.trim) / 10));
+    net.resistor(tip, back, PARTS.tipResistance + PARTS.inputResistance)
+      .capacitor(tip, back, PARTS.tipCapacitance * (1 - (1 + probe.trim) / 10));
     return;
   }
   const far = `${name}.load`;
-  net.resistor(tip, far, PARTS.cableResistance).resistor(far, 'gnd', PARTS.inputResistance)
-    .capacitor(far, 'gnd', PARTS.cableCapacitance + PARTS.inputCapacitance);
+  net.resistor(tip, far, PARTS.cableResistance).resistor(far, back, PARTS.inputResistance)
+    .capacitor(far, back, PARTS.cableCapacitance + PARTS.inputCapacitance);
 }

@@ -1,7 +1,7 @@
 import { inputsFor } from '../bench/inputs';
 import type { Bench } from '../bench/bench';
+import { PushButton } from '../bench/button';
 import { instant } from '../signals/time';
-import type { Instant } from '../signals/time';
 import { Scope } from './scope';
 import type { Command, Inputs } from './scope';
 import type { Settings } from './settings';
@@ -15,17 +15,14 @@ export interface Request {
 const now = () => instant(performance.now() / 1000);
 let scope: Scope | null = null;
 let inputs: Inputs = [];
-let presses = 0;
-let pressed: Instant | null = null;
+const button = new PushButton();
 
 addEventListener('message', ({ data }: MessageEvent<Request>) => {
   const { change, commands } = data;
   if (change) {
     const { settings, bench } = change;
-    // Each new press starts now. The clock of the page may differ from this one.
-    if (bench.presses > presses) pressed = now();
-    presses = bench.presses;
-    const next = inputsFor(bench, settings.channels, pressed);
+    // A new press starts now. The clock of the page may differ from this one.
+    const next = inputsFor(bench, settings.channels, button.update(bench.presses, bench.held, now()));
     // Equal signals keep a slow sweep going.
     if (next.some((signal, i) => signal !== inputs[i])) inputs = next;
     if (scope) scope.set(settings, inputs); else scope = new Scope(settings, inputs, now());
