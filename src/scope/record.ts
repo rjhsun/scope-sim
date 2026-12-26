@@ -5,6 +5,7 @@ import { noise } from '../signals/noise';
 import { later } from '../signals/time';
 import type { Instant } from '../signals/time';
 import { peaks } from './peaks';
+import { levelsOf, spectrumTrace } from './spectrum';
 import { DIVISIONS, FASTEST_RATE } from './settings';
 import type { Channel, Settings } from './settings';
 
@@ -92,7 +93,15 @@ export function view(record: Record, channel: number, settings: Settings, { scal
 export function mathView(record: Record, settings: Settings): Trace | null {
   const { op, a, b, scale, pos } = settings.math;
   const [first, second] = [record.inputs[a], record.inputs[b]];
-  if (op === 'Off' || !first || !second) return null;
+  if (op === 'Off' || !first) return null;
+  if (op === 'FFT') {
+    const { start, end } = onScreen(record, settings);
+    if (end - start < 8) return null;
+    const { ratio } = settings.channels[a]!;
+    const values = Float64Array.from(readSamples(record, a, start, end - start + 1), (volts) => volts * ratio);
+    return spectrumTrace(levelsOf(values, settings.math.window), 1 / record.step, settings.math);
+  }
+  if (!second) return null;
   // The volts that the learner reads, the right way up.
   const factor = (channel: number, { invert }: { invert: boolean }) => settings.channels[channel]!.ratio * (settings.channels[channel]!.invert === invert ? 1 : -1);
   const [p, q] = [factor(a, first), factor(b, second)];
@@ -106,13 +115,22 @@ export function mathView(record: Record, settings: Settings): Trace | null {
   return trace(record, 4, settings, read, (value) => value / scale + pos);
 }
 
-function trace(record: Record, channel: number, { tdiv, delay }: Settings, read: Read, toDivisions: (value: number) => number): Trace | null {
+/** The first and last sample on the screen. */
+export function onScreen({ first, step, count }: Record, { tdiv, delay }: Settings): { start: number; end: number } {
+  const left = delay - (DIVISIONS.across / 2) * tdiv;
+  return {
+    start: Math.max(0, Math.ceil((left - first) / step - 1e-6)),
+    end: Math.min(count - 1, Math.floor((left + DIVISIONS.across * tdiv - first) / step + 1e-6)),
+  };
+}
+
+function trace(record: Record, channel: number, settings: Settings, read: Read, toDivisions: (value: number) => number): Trace | null {
+  const { tdiv, delay } = settings;
   const width = DIVISIONS.across * tdiv;
   const left = delay - width / 2;
   const { first, step, count } = record;
   const place = (index: number) => (first + index * step - left) / width;
-  const start = Math.max(0, Math.ceil((left - first) / step - 1e-6));
-  const end = Math.min(count - 1, Math.floor((left + width - first) / step + 1e-6));
+  const { start, end } = onScreen(record, settings);
   const across = width / step;
 
   if (across < COLUMNS) {

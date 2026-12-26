@@ -1,5 +1,6 @@
 import { clamp } from '../number';
 import { DIVISIONS } from '../scope/settings';
+import { spanOf } from '../scope/spectrum';
 import type { Settings } from '../scope/settings';
 
 /** How one pair of cursors moves and reads. */
@@ -15,11 +16,22 @@ export interface Axis {
   place: (value: number) => number;
 }
 
+/** Whether the cursors measure frequency and decibels. */
+export const inHertz = ({ cursors, math }: Settings): boolean => cursors.source === 4 && math.op === 'FFT';
 /** Unit of the math trace. */
 export const mathUnit = ({ math }: Settings): string => (math.op === 'A × B' ? 'V²' : 'V');
 
-export function cursorAxes(settings: Settings): { x: Axis; y: Axis } {
+/** Both pairs of cursors on their source. rate is the sample rate on the screen. */
+export function cursorAxes(settings: Settings, rate: number): { x: Axis; y: Axis } {
   const { cursors, channels, math, tdiv, delay } = settings;
+  if (inHertz(settings)) {
+    const { low, high, span, center } = spanOf(math, rate);
+    const { db, top } = math;
+    return {
+      x: { unit: 'Hz', factor: 1, step: span / 500, start: [low + span / 4, low + (3 * span) / 4], range: [low, high], place: (freq) => ((freq - center) / span) * DIVISIONS.across },
+      y: { unit: 'dBV', factor: 1, step: db / 10, start: [top - 6 * db, top - 2 * db], range: [top - 8 * db, top], place: (level) => 4 + (level - top) / db },
+    };
+  }
   const { scale, pos, ratio } = channels[cursors.source] ?? { ...math, ratio: 1 };
   const [half, tall] = [DIVISIONS.across / 2, DIVISIONS.down / 2];
   return {
@@ -29,23 +41,23 @@ export function cursorAxes(settings: Settings): { x: Axis; y: Axis } {
 }
 
 /** Put the voltage cursors, or both pairs, at their starting places. */
-export function placeCursors(settings: Settings, both: boolean): void {
-  const { x, y } = cursorAxes(settings);
+export function placeCursors(settings: Settings, rate: number, both: boolean): void {
+  const { x, y } = cursorAxes(settings, rate);
   settings.cursors.y = y.start;
   if (both) settings.cursors.x = x.start;
 }
 
 /** A cursor that is off the screen comes back to the nearest edge when it is chosen. */
-export function fetchCursor(settings: Settings, axis: 'x' | 'y', i: 0 | 1): void {
+export function fetchCursor(settings: Settings, rate: number, axis: 'x' | 'y', i: 0 | 1): void {
   const { cursors } = settings;
   if (!cursors.on) return;
-  const [low, high] = cursorAxes(settings)[axis].range;
+  const [low, high] = cursorAxes(settings, rate)[axis].range;
   const inset = (high - low) * 0.02;
   if (cursors[axis][i] < low || cursors[axis][i] > high) cursors[axis][i] = clamp(cursors[axis][i], low + inset, high - inset);
 }
 
 /** Second minus first, as the learner reads it. */
-export const difference = (settings: Settings, axis: 'x' | 'y'): number => {
+export const difference = (settings: Settings, rate: number, axis: 'x' | 'y'): number => {
   const [first, second] = settings.cursors[axis];
-  return (second - first) * cursorAxes(settings)[axis].factor;
+  return (second - first) * cursorAxes(settings, rate)[axis].factor;
 };

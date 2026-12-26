@@ -108,6 +108,8 @@ Keep the sample rate and length with each record. A stopped trace then shows the
 - Hann, flat top and rectangular windows
 - Vertical scale in dBV
 - Peak readout with the cursors
+- Uses the samples on the screen, so a longer sweep tells closer tones apart
+- The smallest span is 50 lines wide, because a smaller one shows nothing new
 
 ### Turning knobs
 
@@ -279,7 +281,7 @@ Give each channel its own full probe. Other probes on the same board count only 
 
 ### Trigger search
 
-Step through each waveform at a rate set by its own fastest feature, then refine each crossing. Limit the steps per frame. Time that the search does not cover becomes dead time, which a real scope also has.
+Step through each waveform at a rate set by its own fastest feature, then refine each crossing. Limit the steps per frame. Time that the search does not cover becomes dead time, which a real scope also has. A pulse keeps its start from one frame to the next, and triggers at its end.
 
 Apply hysteresis, holdoff and trigger coupling. Auto mode sweeps untriggered after a timeout. Normal mode keeps the last trace and shows that it is waiting.
 
@@ -332,7 +334,7 @@ Keep `signals`, `circuit`, `scope` and `challenges` free of page code so unit te
 | 4 | Vertical, horizontal, trigger and channel menus, Auto Scale, Default Setup. Done | Every control in the first six rows of the controls table works, except the pulse width trigger |
 | 5 | Probes, grounding faults and all four boards. Done | Every row of the fault table reproduces |
 | 6 | Measurements, cursors, acquisition modes and math. Done | Readings match known signals within the expected resolution |
-| 7 | FFT and pulse width trigger | The hidden tone and the rare glitch can both be found |
+| 7 | FFT and pulse width trigger. Done | The hidden tone and the rare glitch can both be found |
 | 8 | Challenges and help | All ten can be solved from the front panel alone |
 | 9 | Touch, keyboard, speed and publishing | Browser tests pass in Chromium and WebKit |
 

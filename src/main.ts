@@ -29,7 +29,7 @@ function startSettings(): Settings {
 }
 
 const bench = startBench();
-const state: PanelState = { settings: startSettings(), mode: 'run', selected: 0, menu: 0, fine: coarse(), levelShown: false };
+const state: PanelState = { settings: startSettings(), mode: 'run', selected: 0, menu: 0, fine: coarse(), levelShown: false, rate: 1e8 };
 
 // ---------------------------------------------------------------- Scope worker
 
@@ -54,6 +54,7 @@ worker.addEventListener('message', ({ data }: MessageEvent<Frame>) => {
   if (data.traces) traces = data.traces;
   if (data.middle !== undefined) { setLevel(state, data.middle); changed(); refresh(); }
   if (state.mode !== data.mode && !commands.length) { state.mode = data.mode; refresh(); }
+  if (state.rate !== data.rate) { state.rate = data.rate; refresh(); }
   if (data.scaled !== undefined) finishAutoScale(data.scaled);
   stale = true;
 });

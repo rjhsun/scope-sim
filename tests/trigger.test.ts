@@ -44,7 +44,7 @@ describe('edge search', () => {
 
   test('continues where an earlier search stopped', () => {
     const signal = plain(sine(1, 5));
-    const primed = { below: false, above: false };
+    const primed = { below: false, above: false, opened: null };
     // The first search ends just before the edge, and the second one starts there.
     expect(findEdge(signal, instant(0.1), 0.0999, edge, 1000, primed)).toBeNull();
     expect(findEdge(signal, instant(0.1999), 0.01, edge, 1000)).toBeNull();

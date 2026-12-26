@@ -4,7 +4,8 @@ import type { MeasureType } from '../scope/measure';
 import type { Trace } from '../scope/record';
 import type { Frame, State } from '../scope/scope';
 import type { Settings } from '../scope/settings';
-import { cursorAxes, difference, mathUnit } from './cursors';
+import { spanOf } from '../scope/spectrum';
+import { cursorAxes, difference, inHertz, mathUnit } from './cursors';
 import { shownLevel } from './level';
 import { menuName } from './state';
 import type { Menu } from './state';
@@ -62,7 +63,8 @@ export function draw(canvas: HTMLCanvasElement, density: number, { settings, fra
     drawTrace(g, trace, (display.trace / 100) * (frame.sweeps > 1 && trace.channel < 4 ? 0.62 : 1));
   }
   g.globalAlpha = 1;
-  drawCursors(g, settings);
+  if (math.op === 'FFT' && !frame.mathless) labelSpectrum(g, settings, frame.rate);
+  drawCursors(g, settings, frame.rate);
   const source = channels[trigger.source];
   const triggerY = source ? toY(trigger.level / source.scale + source.pos) : 0;
   if (levelShown && source) {
@@ -77,7 +79,7 @@ export function draw(canvas: HTMLCanvasElement, density: number, { settings, fra
   // Markers for 0 V of each channel, the trigger time and the trigger level
   g.font = '700 10px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const marks = channels.map(({ on, pos }, i) => ({ on, pos, name: String(i + 1), color: COLORS[i]! as string }));
-  marks.push({ on: math.op !== 'Off' && !frame.mathless, pos: math.pos, name: 'M', color: MATH_COLOR });
+  marks.push({ on: math.op !== 'Off' && math.op !== 'FFT' && !frame.mathless, pos: math.pos, name: 'M', color: MATH_COLOR });
   marks.forEach(({ on, pos, name, color }) => {
     if (!on) return;
     const y = clamp(toY(pos), GRID.y, GRID.y + GRID.h);
@@ -130,10 +132,31 @@ function drawTrace(g: CanvasRenderingContext2D, { from, step, low, high }: Trace
   g.stroke();
 }
 
-function drawCursors(g: CanvasRenderingContext2D, settings: Settings): void {
+/** A small label on dark ground, so it stays legible over a trace. */
+function plate(g: CanvasRenderingContext2D, text: string, x: number, y: number): void {
+  const ink = g.fillStyle;
+  const { width } = g.measureText(text);
+  g.fillStyle = 'rgba(5,7,10,0.75)';
+  g.fillRect(g.textAlign === 'right' ? x - width - 2 : x - 2, g.textBaseline === 'middle' ? y - 7 : y - 10, width + 4, 13);
+  g.fillStyle = ink;
+  g.fillText(text, x, y);
+}
+
+/** The time and voltage readouts do not apply to a spectrum, so its edges carry their own. */
+function labelSpectrum(g: CanvasRenderingContext2D, { math }: Settings, rate: number): void {
+  const { low, high } = spanOf(math, rate);
+  g.fillStyle = MATH_COLOR; g.font = '10px system-ui'; g.textBaseline = 'middle';
+  g.textAlign = 'left';
+  plate(g, reading(math.top, 'dBV'), GRID.x + 4, GRID.y + 9);
+  plate(g, si(low, 'Hz'), GRID.x + 4, GRID.y + GRID.h - 8);
+  g.textAlign = 'right';
+  plate(g, si(high, 'Hz'), GRID.x + GRID.w - 4, GRID.y + GRID.h - 8);
+}
+
+function drawCursors(g: CanvasRenderingContext2D, settings: Settings, rate: number): void {
   const { on, x, y } = settings.cursors;
   if (!on) return;
-  const axes = cursorAxes(settings);
+  const axes = cursorAxes(settings, rate);
   g.strokeStyle = g.fillStyle = CURSOR_COLOR;
   g.lineWidth = 1.2;
   g.font = '10px system-ui'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
@@ -145,12 +168,12 @@ function drawCursors(g: CanvasRenderingContext2D, settings: Settings): void {
   x.forEach((value, i) => {
     const at = GRID.x + (axes.x.place(value) / 10 + 0.5) * GRID.w;
     line(i, at, GRID.y, at, GRID.y + GRID.h);
-    g.fillText(`X${i + 1}`, at + 3, GRID.y + 22);
+    plate(g, `X${i + 1}`, at + 3, GRID.y + 22);
   });
   y.forEach((value, i) => {
     const at = toY(axes.y.place(value));
     line(i, GRID.x, at, GRID.x + GRID.w, at);
-    g.fillText(`Y${i + 1}`, GRID.x + GRID.w - 16, at - 3);
+    plate(g, `Y${i + 1}`, GRID.x + GRID.w - 16, at - 3);
   });
   g.setLineDash([]);
 }
@@ -201,55 +224,79 @@ function drawTopBand(g: CanvasRenderingContext2D, settings: Settings, state: Sta
   g.textAlign = 'left';
 }
 
+interface Row {
+  kind: 'title' | 'line';
+  name: string;
+  value: string;
+  color: string;
+  valueColor: string;
+}
+const HEIGHT = { title: 21, line: 14, gap: 4 };
+
 function drawSideBar(g: CanvasRenderingContext2D, settings: Settings, { rate, readings, mathless }: Frame): void {
   const { trigger, memory, acquire, cursors, math, measures } = settings;
-  const [left, right] = [390, 497];
-  let y = GRID.y;
-  const title = (text: string, note = '') => {
-    g.fillStyle = '#20262e'; g.fillRect(left - 4, y, right - left + 7, 14);
-    g.fillStyle = '#b3bdc9'; g.font = '600 11px system-ui'; g.fillText(text, left, y + 7.5);
-    g.fillStyle = '#fff'; g.textAlign = 'right'; g.fillText(note, right, y + 7.5); g.textAlign = 'left';
-    y += 21;
-  };
-  const line = (name: string, value = '', color: string = '#fff', valueColor = color) => {
-    g.fillStyle = color; g.font = '12px system-ui';
-    g.fillText(name, left, y, value ? right - left - 40 : right - left);
-    if (value) { g.fillStyle = valueColor; g.textAlign = 'right'; g.fillText(value, right, y, 66); g.textAlign = 'left'; }
-    y += 14;
-  };
+  const rows: Row[] = [];
+  const title = (name: string, value = '') => { rows.push({ kind: 'title', name, value, color: '#b3bdc9', valueColor: '#fff' }); };
+  const line = (name: string, value = '', color: string = '#fff', valueColor = color) => { rows.push({ kind: 'line', name, value, color, valueColor }); };
+
   title('Trigger', trigger.mode);
-  const arrow = { Rising: '↑', Falling: '↓', Either: '↕' }[trigger.slope];
+  const pulse = trigger.type === 'Pulse width';
+  const mark = pulse ? { Positive: '⊓', Negative: '⊔' }[trigger.polarity] : { Rising: '↑', Falling: '↓', Either: '↕' }[trigger.slope];
   const filter = trigger.source === 5 ? '' : { DC: '', 'LF reject': ' LFR', 'HF reject': ' HFR' }[trigger.coupling];
-  line(`${arrow} ${SOURCES[trigger.source]}${filter}`, trigger.source === 5 ? '' : si(shownLevel(settings), 'V'), COLORS[trigger.source] ?? COLORS[4]);
-  y -= 4;
+  const color = COLORS[trigger.source] ?? COLORS[4];
+  line(`${mark} ${SOURCES[trigger.source]}${filter}`, trigger.source === 5 ? '' : si(shownLevel(settings), 'V'), color);
+  if (pulse) line('Width', `${trigger.when === 'Shorter' ? '<' : '>'} ${si(trigger.width, 's')}`, color);
   title('Acquire', `${memory / 1000}k`);
   line(acquire.mode === 'Average' ? `Average ${acquire.count}` : acquire.mode);
   line(si(rate, 'Sa/s'));
-  y -= 4;
   if (cursors.on) {
-    const { x: across, y: up } = cursorAxes(settings);
-    const color = cursors.source === 4 ? MATH_COLOR : COLORS[cursors.source]!;
+    const { x: across, y: up } = cursorAxes(settings, rate);
+    const own = cursors.source === 4 ? MATH_COLOR : COLORS[cursors.source]!;
+    const spectral = inHertz(settings);
     title(`Cursors ${cursors.source === 4 ? 'Math' : SOURCES[cursors.source]}`);
-    line('ΔX', reading(difference(settings, 'x'), across.unit), color);
-    line('1/ΔX', si(1 / Math.abs(difference(settings, 'x')), 'Hz'), color);
-    line('ΔY', reading(difference(settings, 'y'), up.unit), color);
-    y -= 4;
+    if (spectral) {
+      line('X1', reading(cursors.x[0], across.unit), own);
+      line('Y1', reading(cursors.y[0], up.unit), own);
+    }
+    line('ΔX', reading(difference(settings, rate, 'x'), across.unit), own);
+    if (!spectral) line('1/ΔX', si(1 / Math.abs(difference(settings, rate, 'x')), 'Hz'), own);
+    line('ΔY', reading(difference(settings, rate, 'y'), spectral ? 'dB' : up.unit), own);
   }
   if (math.op !== 'Off') {
+    const fft = math.op === 'FFT';
     title('Math');
-    line(math.op.replace('A', String(math.a + 1)).replace('B', String(math.b + 1)), `${si(math.scale, mathUnit(settings))}/`, MATH_COLOR);
+    line(fft ? `FFT ${math.a + 1}` : math.op.replace('A', String(math.a + 1)).replace('B', String(math.b + 1)), fft ? `${math.db} dB/` : `${si(math.scale, mathUnit(settings))}/`, MATH_COLOR);
     if (mathless) line('Press Run', '', DOUBT_COLOR);
-    y -= 4;
+    else if (fft) line('Span', si(spanOf(math, rate).span, 'Hz'), MATH_COLOR);
   }
   if (measures.length) {
     title('Measure');
     measures.forEach(({ type, source, to }, i) => {
       const { value = NaN, clipped = false, limited = false } = readings[i] ?? {};
-      const color = COLORS[source]!;
-      line(`${SHORT[type] ?? type} ${source + 1}${to === null ? '' : `→${to + 1}`}`, `${clipped ? '? ' : ''}${limited ? '< ' : ''}${reading(value, MEASURES[type])}`, color, clipped ? DOUBT_COLOR : color);
+      const own = COLORS[source]!;
+      line(`${SHORT[type] ?? type} ${source + 1}${to === null ? '' : `→${to + 1}`}`, `${clipped ? '? ' : ''}${limited ? '< ' : ''}${reading(value, MEASURES[type])}`, own, clipped ? DOUBT_COLOR : own);
     });
     if (readings.some(({ clipped }) => clipped)) line('? Trace off screen', '', DOUBT_COLOR);
   }
+
+  // Everything at once needs slightly tighter lines to fit beside the grid.
+  const height = rows.reduce((total, { kind }, i) => total + HEIGHT[kind] - (kind === 'title' && i ? HEIGHT.gap : 0), 0);
+  const squeeze = Math.min(1, GRID.h / height);
+  const [left, right] = [390, 497];
+  let y = GRID.y;
+  rows.forEach(({ kind, name, value, color, valueColor }, i) => {
+    const heading = kind === 'title';
+    if (heading) {
+      if (i) y -= HEIGHT.gap * squeeze;
+      g.fillStyle = '#20262e'; g.fillRect(left - 4, y, right - left + 7, 14 * squeeze);
+    }
+    const middle = heading ? y + 7.5 * squeeze : y;
+    g.font = heading ? '600 11px system-ui' : '12px system-ui';
+    g.fillStyle = color;
+    g.fillText(name, left, middle, value ? right - left - 40 : right - left);
+    if (value) { g.fillStyle = valueColor; g.textAlign = 'right'; g.fillText(value, right, middle, 66); g.textAlign = 'left'; }
+    y += HEIGHT[kind] * squeeze;
+  });
 }
 
 /** The screen in words, for screen readers. */
@@ -259,10 +306,10 @@ export function describe(settings: Settings, { state, rate, readings }: Frame): 
   channels.forEach(({ on, coupling, ratio, limit, invert }, i) => {
     if (on) parts.push(`Channel ${i + 1} at ${si(shownVolts(settings, i), 'V')} per division, ${coupling} coupling, ${ratio}x probe${limit ? ', 20 MHz limit' : ''}${invert ? ', inverted' : ''}`);
   });
-  parts.push(`${trigger.mode} trigger mode`, `Trigger on ${SOURCES[trigger.source]}${trigger.source === 5 ? '' : ` at ${si(shownLevel(settings), 'V')}`}${trigger.source === 5 || trigger.coupling === 'DC' ? '' : ` with ${trigger.coupling}`}`, si(rate, 'Sa/s'));
+  parts.push(`${trigger.mode} trigger mode`, `Trigger on ${trigger.type === 'Edge' ? '' : `${trigger.polarity.toLowerCase()} pulses ${trigger.when === 'Shorter' ? 'shorter' : 'longer'} than ${si(trigger.width, 's')} on `}${SOURCES[trigger.source]}${trigger.source === 5 ? '' : ` at ${si(shownLevel(settings), 'V')}`}${trigger.source === 5 || trigger.coupling === 'DC' ? '' : ` with ${trigger.coupling}`}`, si(rate, 'Sa/s'));
   if (cursors.on) {
-    const { x, y } = cursorAxes(settings);
-    parts.push(`Cursor difference ${reading(difference(settings, 'x'), x.unit)} and ${reading(difference(settings, 'y'), y.unit)}`);
+    const { x, y } = cursorAxes(settings, rate);
+    parts.push(`Cursor difference ${reading(difference(settings, rate, 'x'), x.unit)} and ${reading(difference(settings, rate, 'y'), inHertz(settings) ? 'dB' : y.unit)}`);
   }
   measures.forEach(({ type, source, to }, i) => {
     const found = readings[i];

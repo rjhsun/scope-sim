@@ -40,7 +40,7 @@ export function autoScale(settings: Settings, inputs: readonly Signal[], now: In
   const period = typicalPeriod(inputs[first.i]!, now, first.middle, first.height * 0.15);
   if (period) scaled.tdiv = clamp(step125(period * 0.2, 1), ...LIMITS.tdiv);
   scaled.delay = 0;
-  Object.assign(scaled.trigger, { source: first.i, slope: 'Rising', level: first.middle, mode: 'Auto', coupling: 'DC', holdoff: SHORTEST_HOLDOFF });
+  Object.assign(scaled.trigger, { type: 'Edge', source: first.i, slope: 'Rising', level: first.middle, mode: 'Auto', coupling: 'DC', holdoff: SHORTEST_HOLDOFF });
   return scaled;
 }
 

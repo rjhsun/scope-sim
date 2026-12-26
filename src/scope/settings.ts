@@ -1,5 +1,6 @@
 import type { FrontEnd } from '../circuit/probe';
 import type { Measure } from './measure';
+import type { WindowName } from './spectrum';
 
 export interface Channel extends FrontEnd {
   on: boolean;
@@ -12,9 +13,14 @@ export interface Channel extends FrontEnd {
 }
 
 export interface Trigger {
+  type: 'Edge' | 'Pulse width';
   /** 0 to 3 for the channels, 4 for EXT, 5 for the mains line. */
   source: number;
   slope: 'Rising' | 'Falling' | 'Either';
+  /** Which pulses count, and whether they must be shorter or longer than width in seconds. */
+  polarity: 'Positive' | 'Negative';
+  when: 'Shorter' | 'Longer';
+  width: number;
   /** Volts at the input. */
   level: number;
   mode: 'Auto' | 'Normal';
@@ -33,12 +39,19 @@ export interface Acquire {
 
 /** Math uses the volts that the learner reads, so probe ratios count. */
 export interface MathTrace {
-  op: 'Off' | 'A + B' | 'A − B' | 'A × B';
+  op: 'Off' | 'A + B' | 'A − B' | 'A × B' | 'FFT';
   a: number;
   b: number;
   /** Units per division. */
   scale: number;
   pos: number;
+  /** The FFT keeps its span and center in hertz. A span of 0 shows everything. */
+  span: number;
+  center: number;
+  /** Decibels per division, and dBV at the top of the screen. */
+  db: number;
+  top: number;
+  window: WindowName;
 }
 
 /** Two time and two voltage cursors. A channel keeps its voltages at the input, like the trigger level. */
@@ -70,23 +83,25 @@ export interface Settings {
 export const DIVISIONS = { across: 10, down: 8 };
 export const LIMITS = { tdiv: [5e-9, 0.1], scale: [2e-3, 5], pos: 8, level: 6, ext: 8 } as const;
 export const SHORTEST_HOLDOFF = 6e-8;
+/** Range of the pulse width trigger, in seconds. */
+export const PULSE_LIMITS = [1e-8, 1] as const;
 export const FASTEST_RATE = 1e9;
 
 export const defaults = (): Settings => ({
   channels: [0, 1, 2, 3].map((i) => ({ on: i === 0, scale: 1, pos: 0, ratio: 1, coupling: 'DC', limit: false, invert: false })),
   tdiv: 1e-4,
   delay: 0,
-  trigger: { source: 0, slope: 'Rising', level: 0, mode: 'Auto', coupling: 'DC', holdoff: SHORTEST_HOLDOFF, ext: 1 },
+  trigger: { type: 'Edge', source: 0, slope: 'Rising', polarity: 'Positive', when: 'Shorter', width: 1e-7, level: 0, mode: 'Auto', coupling: 'DC', holdoff: SHORTEST_HOLDOFF, ext: 1 },
   memory: 1e5,
   acquire: { mode: 'Sample', count: 16 },
-  math: { op: 'Off', a: 0, b: 1, scale: 1, pos: 0 },
+  math: { op: 'Off', a: 0, b: 1, scale: 1, pos: 0, span: 0, center: 0, db: 10, top: 20, window: 'Hann' },
   measures: [],
   cursors: { on: false, source: 0, x: [-2.5e-4, 2.5e-4], y: [-2, 2] },
   display: { trace: 80, grid: 35 },
 });
 
 /** Math also takes samples of its sources while their traces are off. */
-export const isAcquired = ({ channels, math }: Settings, i: number): boolean => channels[i]!.on || (math.op !== 'Off' && (math.a === i || math.b === i));
+export const isAcquired = ({ channels, math }: Settings, i: number): boolean => channels[i]!.on || (math.op !== 'Off' && (math.a === i || (math.op !== 'FFT' && math.b === i)));
 
 /** Channels share the converters, and the memory has to cover the screen. */
 export function sampleRate(settings: Settings): number {

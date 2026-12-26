@@ -22,9 +22,9 @@ export const tryRandom = (seed: number) => test(`random settings never fail, see
       s.channels.forEach((channel, k) => { channel.on = k === 0 ? next() > 0.1 : next() > 0.6; });
       s.memory = pick([1e4, 1e5]);
       s.acquire = { mode: pick(['Sample', 'Peak detect', 'Average']), count: pick([4, 16]) };
-      s.math = { op: pick(['Off', 'A + B', 'A − B', 'A × B']), a: pick([0, 1]), b: pick([0, 1, 2]), scale: 10 ** (next() * 3 - 2), pos: next() * 4 };
+      s.math = { ...s.math, op: pick(['Off', 'A + B', 'A − B', 'A × B', 'FFT']), a: pick([0, 1]), b: pick([0, 1, 2]), scale: 10 ** (next() * 3 - 2), pos: next() * 4, span: pick([0, 10 ** (next() * 8)]), center: 10 ** (next() * 8) };
       s.measures = Array.from({ length: 4 }, () => ({ type: pick(TYPES), source: pick([0, 0, 1]), to: pick([0, 1]) }));
-      Object.assign(s.trigger, { source: pick([0, 0, 0, 1, 4, 5]), level: next() * 2 - 0.5, slope: pick(['Rising', 'Falling', 'Either']), mode: pick(['Auto', 'Normal']) });
+      Object.assign(s.trigger, { type: pick(['Edge', 'Pulse width']), when: pick(['Shorter', 'Longer']), polarity: pick(['Positive', 'Negative']), width: 1e-8 * 10 ** (next() * 4), source: pick([0, 0, 0, 1, 4, 5]), level: next() * 2 - 0.5, slope: pick(['Rising', 'Falling', 'Either']), mode: pick(['Auto', 'Normal']) });
     });
     if (next() > 0.7) lab.scope.press(pick(['run', 'run', 'stop', 'single', 'force', 'middle']));
     lab.run(0.07);

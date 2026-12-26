@@ -83,7 +83,7 @@ describe('average', () => {
 describe('math', () => {
   const look = (change: (settings: Settings) => void) => {
     const settings = defaults();
-    settings.math = { op: 'A − B', a: 0, b: 1, scale: 1, pos: 0 };
+    settings.math.op = 'A − B';
     change(settings);
     const start = instant(100);
     const scope = new Scope(settings, [plain(sine(2, 1000)), plain(sine(1.5, 1000)), none, none, none], start);

@@ -14,7 +14,7 @@ export interface Setup {
   selected: number;
   menu: Menu;
   /** Which scale knobs take fine steps. */
-  fine: { time: boolean; channels: boolean[] };
+  fine: { time: boolean; channels: boolean[]; center: boolean };
   /** Only Reset Bench changes the bench. */
   bench?: Bench;
 }
@@ -22,8 +22,10 @@ export interface Setup {
 /** What the panel shows. The scope gets only the settings. */
 export interface PanelState extends Omit<Setup, 'bench'> {
   levelShown: boolean;
+  /** Sample rate of what is on the screen. */
+  rate: number;
 }
 
-export const coarse = (): Setup['fine'] => ({ time: false, channels: [false, false, false, false] });
+export const coarse = (): Setup['fine'] => ({ time: false, channels: [false, false, false, false], center: false });
 
 export const snapshot = ({ settings, mode, selected, menu, fine }: PanelState): Setup => structuredClone({ settings, mode, selected, menu, fine });

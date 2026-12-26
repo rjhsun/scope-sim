@@ -1,5 +1,5 @@
 import { clamp } from '../number';
-import { TAPS, interpolate, readSamples } from './record';
+import { TAPS, interpolate, onScreen, readSamples } from './record';
 import type { Record } from './record';
 import { DIVISIONS } from './settings';
 import type { Settings } from './settings';
@@ -74,12 +74,10 @@ export function readings(record: Record | undefined, settings: Settings): Readin
   });
 }
 
-function look(record: Record, channel: number, { tdiv, delay, channels }: Settings): Shape | null {
-  const { scale, pos, invert } = channels[channel]!;
-  const { first, step, count } = record;
-  const left = delay - (DIVISIONS.across / 2) * tdiv;
-  const start = Math.max(0, Math.ceil((left - first) / step - 1e-6));
-  const end = Math.min(count - 1, Math.floor((left + DIVISIONS.across * tdiv - first) / step + 1e-6));
+function look(record: Record, channel: number, settings: Settings): Shape | null {
+  const { scale, pos, invert } = settings.channels[channel]!;
+  const { step, count } = record;
+  const { start, end } = onScreen(record, settings);
   const taken = end - start + 1;
   if (taken < 2) return null;
 

@@ -11,7 +11,7 @@ import { TAPS, gainsFromPeaks, mathView, readSamples, view } from './record';
 import type { Record, Trace } from './record';
 import { DIVISIONS, isAcquired, sampleRate } from './settings';
 import type { Settings } from './settings';
-import { eventIn, extremes, findEdge, periodOf } from './trigger';
+import { eventIn, extremes, findEdge, findPulse, periodOf } from './trigger';
 import type { Primed } from './trigger';
 
 /** What reaches CH1 to CH4 and EXT, in volts at the input. */
@@ -63,7 +63,7 @@ export class Scope {
   /** Start of the search for a trigger. */
   private cursor: Instant;
   private waitingSince: Instant;
-  private primed: Primed = { below: false, above: false };
+  private primed: Primed = { below: false, above: false, opened: null };
   private pending: { at: Instant; triggered: boolean } | null = null;
   private forced = false;
   private shown: Record[] = [];
@@ -88,7 +88,7 @@ export class Scope {
     const timing = ({ tdiv, delay, trigger, memory, acquire }: Settings) => JSON.stringify([tdiv, delay, trigger, memory, acquire]);
     const again = timing(settings) !== timing(this.settings) || sampleRate(settings) !== sampleRate(this.settings);
     // New signals do not start the scope over, so it still catches an event that comes with them.
-    if (inputs !== this.inputs) this.primed = { below: false, above: false };
+    if (inputs !== this.inputs) this.primed = { below: false, above: false, opened: null };
     this.settings = settings;
     this.inputs = inputs;
     this.fresh = true;
@@ -152,7 +152,7 @@ export class Scope {
       ] : null,
       sweeps: this.shown.length,
       readings: this.readings,
-      mathless: math.some(({ inputs }) => !inputs[settings.math.a] || !inputs[settings.math.b]),
+      mathless: math.some(({ inputs }) => !inputs[settings.math.a] || (settings.math.op !== 'FFT' && !inputs[settings.math.b])),
       ...(this.middle === undefined ? {} : { middle: this.middle }),
       ...(this.scaled === undefined ? {} : { scaled: this.scaled }),
     };
@@ -191,7 +191,7 @@ export class Scope {
 
   private startSearch(from: Instant): void {
     this.cursor = this.waitingSince = from;
-    this.primed = { below: false, above: false };
+    this.primed = { below: false, above: false, opened: null };
   }
 
   /** The screen needs only its own part of the record, so do not wait for the rest. */
@@ -233,13 +233,15 @@ export class Scope {
     const span = between(this.cursor, this.now);
     if (span <= 0) return null;
     const signal = this.source();
-    const edge = {
-      slope: trigger.slope,
+    const limits = {
       level: trigger.source === 5 ? 0 : trigger.level,
       hysteresis: trigger.source < 4 ? HYSTERESIS.divisions * channels[trigger.source]!.scale : HYSTERESIS.ext,
     };
     const find = (from: Instant, primed?: Primed) => {
-      const found = findEdge(signal, from, between(from, this.now), edge, LOOKS, primed);
+      const span = between(from, this.now);
+      const found = trigger.type === 'Edge'
+        ? findEdge(signal, from, span, { ...limits, slope: trigger.slope }, LOOKS, primed)
+        : findPulse(signal, from, span, { ...limits, polarity: trigger.polarity, when: trigger.when, width: trigger.width }, LOOKS, primed);
       return found === null ? null : { at: later(from, found), triggered: true };
     };
     let found = find(this.cursor, this.primed);

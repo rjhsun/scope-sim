@@ -93,14 +93,21 @@ export interface Edge {
 export interface Primed {
   below: boolean;
   above: boolean;
+  /** When the pulse began that is still going on. */
+  opened: Instant | null;
+}
+
+export interface Pulse extends Omit<Edge, 'slope'> {
+  polarity: 'Positive' | 'Negative';
+  when: 'Shorter' | 'Longer';
+  width: number;
 }
 
 /**
- * Find the first edge after a moment, in seconds after it. Give up after a number of looks,
- * since a real trigger also misses what happens while the scope is busy.
- * A search that continues an earlier one passes the same primed object again.
+ * Walk through the edges after a moment until one counts, and give its time in seconds after that moment.
+ * Give up after a number of looks, since a real trigger also misses what happens while the scope is busy.
  */
-export function findEdge(signal: Signal, from: Instant, span: number, { slope, level, hysteresis }: Edge, looks: number, primed: Primed = { below: false, above: false }): number | null {
+function scan(signal: Signal, from: Instant, span: number, { level, hysteresis }: Omit<Edge, 'slope'>, looks: number, primed: Primed, wanted: (rising: boolean) => boolean, counts: (time: number, rising: boolean) => boolean): number | null {
   const at = (t: number) => valueAt(signal, later(from, t));
   // A wiggle far below the hysteresis cannot make an edge of its own.
   const walk = new Walk(signal, from, hysteresis / 8);
@@ -113,13 +120,13 @@ export function findEdge(signal: Signal, from: Instant, span: number, { slope, l
     value = at(t);
     const rising = primed.below && value >= level;
     const falling = primed.above && value <= level;
-    if ((rising && slope !== 'Falling') || (falling && slope !== 'Rising')) {
+    if ((rising || falling) && wanted(rising)) {
       let [low, high] = [before, t];
       for (let j = 0; j < 60 && high - low > 1e-15; j++) {
         const middle = (low + high) / 2;
         if ((at(middle) >= level) === rising) high = middle; else low = middle;
       }
-      return high;
+      if (counts(high, rising)) return high;
     }
     if (rising) primed.below = false;
     if (falling) primed.above = false;
@@ -128,8 +135,30 @@ export function findEdge(signal: Signal, from: Instant, span: number, { slope, l
     before = t;
   }
   // The rest of the span went unseen, so the signal could be anywhere.
-  if (before < span) primed.below = primed.above = false;
+  if (before < span) {
+    primed.below = primed.above = false;
+    primed.opened = null;
+  }
   return null;
+}
+
+const unprimed = (): Primed => ({ below: false, above: false, opened: null });
+
+/** Find the first edge. A search that continues an earlier one passes the same primed object again. */
+export function findEdge(signal: Signal, from: Instant, span: number, edge: Edge, looks: number, primed = unprimed()): number | null {
+  const wanted = (rising: boolean) => edge.slope !== (rising ? 'Falling' : 'Rising');
+  return scan(signal, from, span, edge, looks, primed, wanted, () => true);
+}
+
+/** Find the end of the first pulse that is shorter or longer than a limit. */
+export function findPulse(signal: Signal, from: Instant, span: number, pulse: Pulse, looks: number, primed = unprimed()): number | null {
+  return scan(signal, from, span, pulse, looks, primed, () => true, (time, rising) => {
+    const here = later(from, time);
+    if (rising === (pulse.polarity === 'Positive')) { primed.opened = here; return false; }
+    const width = primed.opened && between(primed.opened, here);
+    primed.opened = null;
+    return width !== null && (pulse.when === 'Shorter' ? width < pulse.width : width > pulse.width);
+  });
 }
 
 /** The lowest and highest value over one cycle of the slowest part. */

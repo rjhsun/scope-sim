@@ -1,8 +1,10 @@
 import { clamp, reading, si, step125 } from '../number';
 import { MEASURES, isPaired } from '../scope/measure';
 import type { MeasureType } from '../scope/measure';
-import { SHORTEST_HOLDOFF } from '../scope/settings';
-import { cursorAxes, fetchCursor, mathUnit, placeCursors } from './cursors';
+import { PULSE_LIMITS, SHORTEST_HOLDOFF } from '../scope/settings';
+import { WINDOWS, clampCenter, spanOf, turnSpan } from '../scope/spectrum';
+import type { WindowName } from '../scope/spectrum';
+import { cursorAxes, fetchCursor, inHertz, mathUnit, placeCursors } from './cursors';
 import { $, el, key, refresh, toast, watch } from './dom';
 import { knob } from './knob';
 import { limitLevel } from './level';
@@ -48,6 +50,9 @@ function field<T extends object, K extends keyof T>(label: string, object: T, na
 /** The same choice with something to do after it. */
 const then = (choice: Choice, act: () => void): Choice => ({ ...choice, pick: (i) => { choice.pick(i); act(); } });
 
+/** Grow by about 10 percent for each step, in three digits. */
+const grow = (value: number, steps: number, [low, high]: readonly [number, number]): number => clamp(Number((value * 1.1 ** steps).toPrecision(3)), low, high);
+
 const OFF_ON = ['Off', 'On'];
 const RATIOS = ['1x', '10x'];
 const CHANNELS = SOURCES.slice(0, 4);
@@ -78,6 +83,22 @@ export function buildMenus(state: PanelState, changed: () => void): (menu: Menu)
     state.settings.measures = [...measures, { source, type, to }].slice(-MOST_READINGS);
   }
 
+  function turnCenter(steps: number): void {
+    const { math } = state.settings;
+    if (!math.span) { toast('Reduce Span to move Center'); return; }
+    math.center = clampCenter(math.center + (steps * math.span) / (state.fine.center ? 100 : 10), math.span, state.rate);
+  }
+
+  /** A choice that can change what the cursors measure. */
+  const followed = (choice: Choice, touches: () => boolean): Choice => ({
+    ...choice,
+    pick: (i) => {
+      const before = inHertz(state.settings);
+      choice.pick(i);
+      if (touches()) placeCursors(state.settings, state.rate, before !== inHertz(state.settings));
+    },
+  });
+
   function itemsOf(): Item[] {
     const { settings, menu } = state;
     const { trigger, channels, math, acquire, cursors, display } = settings;
@@ -92,14 +113,15 @@ export function buildMenus(state: PanelState, changed: () => void): (menu: Menu)
     }
     switch (menu) {
       case 'trigger': return [
+        field('Trigger type', trigger, 'type', ['Edge', 'Pulse width']),
         then(field('Source', trigger, 'source', [0, 1, 2, 3, 4, 5], SOURCES), () => limitLevel(settings)),
-        field('Slope', trigger, 'slope', ['Rising', 'Falling', 'Either']),
+        ...(trigger.type === 'Edge' ? [field('Slope', trigger, 'slope', ['Rising', 'Falling', 'Either'])] : [
+          field('Polarity', trigger, 'polarity', ['Positive', 'Negative']),
+          field('When', trigger, 'when', ['Shorter', 'Longer']),
+          { label: 'Time', text: () => si(trigger.width, 's'), turn: (n: number) => { trigger.width = grow(trigger.width, n, PULSE_LIMITS); } },
+        ]),
         field('Coupling', trigger, 'coupling', ['DC', 'LF reject', 'HF reject']),
-        {
-          label: 'Holdoff',
-          text: () => si(trigger.holdoff, 's'),
-          turn: (n) => { trigger.holdoff = clamp(Number((trigger.holdoff * 1.1 ** n).toPrecision(3)), SHORTEST_HOLDOFF, 1); },
-        },
+        { label: 'Holdoff', text: () => si(trigger.holdoff, 's'), turn: (n) => { trigger.holdoff = grow(trigger.holdoff, n, [SHORTEST_HOLDOFF, 1]); } },
         ...(trigger.source === 4 ? [field('EXT probe', trigger, 'ext', [1, 10], RATIOS)] : []),
       ];
       case 'measure': return [
@@ -112,28 +134,36 @@ export function buildMenus(state: PanelState, changed: () => void): (menu: Menu)
       case 'cursors': {
         const cursor = (axis: 'x' | 'y', i: 0 | 1): Dial => ({
           label: `${axis.toUpperCase()}${i + 1}`,
-          text: () => { const { unit, factor } = cursorAxes(settings)[axis]; return cursors.on ? reading(cursors[axis][i] * factor, unit) : '---'; },
-          turn: (n) => { if (cursors.on) cursors[axis][i] += n * cursorAxes(settings)[axis].step; else toast('Turn Cursors on first'); },
-          focus: () => fetchCursor(settings, axis, i),
+          text: () => { const { unit, factor } = cursorAxes(settings, state.rate)[axis]; return cursors.on ? reading(cursors[axis][i] * factor, unit) : '---'; },
+          turn: (n) => { if (cursors.on) cursors[axis][i] += n * cursorAxes(settings, state.rate)[axis].step; else toast('Turn Cursors on first'); },
+          focus: () => fetchCursor(settings, state.rate, axis, i),
           // Entry steps through the four cursors.
           push: () => { active = active === 5 ? 2 : active! + 1; const item = itemsOf()[active]; if (item && 'focus' in item) item.focus?.(); },
         });
         return [
-          then(field('Cursors', cursors, 'on', [false, true], OFF_ON), () => { if (cursors.on) placeCursors(settings, true); }),
-          then(field('Source', cursors, 'source', [0, 1, 2, 3, 4], [...CHANNELS, 'Math']), () => placeCursors(settings, false)),
+          // A frequency means nothing on a time axis, so such a change moves both pairs.
+          then(field('Cursors', cursors, 'on', [false, true], OFF_ON), () => { if (cursors.on) placeCursors(settings, state.rate, true); }),
+          followed(field('Source', cursors, 'source', [0, 1, 2, 3, 4], [...CHANNELS, 'Math']), () => true),
           cursor('x', 0), cursor('x', 1), cursor('y', 0), cursor('y', 1),
         ];
       }
       case 'math': return [
-        then(field('Function', math, 'op', ['Off', 'A + B', 'A − B', 'A × B']), () => {
+        followed(then(field('Function', math, 'op', ['Off', 'A + B', 'A − B', 'A × B', 'FFT']), () => {
           const [a, b] = [shownVolts(settings, math.a), shownVolts(settings, math.b)];
           Object.assign(math, { pos: 0, scale: clamp(math.op === 'A × B' ? a * b : a, ...MATH_LIMITS) });
-          if (cursors.source === 4) placeCursors(settings, false);
-        }),
-        field('Source A', math, 'a', [0, 1, 2, 3], CHANNELS),
-        field('Source B', math, 'b', [0, 1, 2, 3], CHANNELS),
-        { label: 'Scale', slow: true, text: () => `${si(math.scale, mathUnit(settings))}/`, turn: (n) => { math.scale = clamp(step125(math.scale, -n), ...MATH_LIMITS); } },
-        { label: 'Position', text: () => `${math.pos.toFixed(1).replace('-', '−')} div`, turn: (n) => { math.pos = clamp(Math.round((math.pos + n * 0.1) * 10) / 10, -8, 8); } },
+        }), () => cursors.source === 4),
+        field(math.op === 'FFT' ? 'Source' : 'Source A', math, 'a', [0, 1, 2, 3], CHANNELS),
+        ...(math.op === 'FFT' ? [
+          { label: 'Span', slow: true, text: () => (math.span ? si(math.span, 'Hz') : 'Full'), turn: (n: number) => turnSpan(math, state.rate, settings.tdiv, n) },
+          { label: 'Center', slow: !state.fine.center, text: () => si(spanOf(math, state.rate).center, 'Hz'), turn: turnCenter, push: () => { state.fine.center = !state.fine.center; toast(state.fine.center ? 'Fine center' : 'Coarse center'); } },
+          { label: 'Scale', slow: true, text: () => `${math.db} dB/`, turn: (n: number) => { math.db = clamp(step125(math.db, -n), 1, 20); } },
+          { label: 'Top level', text: () => reading(math.top, 'dBV'), turn: (n: number) => { math.top = clamp(math.top + n, -100, 60); } },
+          field('Window', math, 'window', Object.keys(WINDOWS) as WindowName[]),
+        ] : [
+          field('Source B', math, 'b', [0, 1, 2, 3], CHANNELS),
+          { label: 'Scale', slow: true, text: () => `${si(math.scale, mathUnit(settings))}/`, turn: (n: number) => { math.scale = clamp(step125(math.scale, -n), ...MATH_LIMITS); } },
+          { label: 'Position', text: () => `${math.pos.toFixed(1).replace('-', '−')} div`, turn: (n: number) => { math.pos = clamp(Math.round((math.pos + n * 0.1) * 10) / 10, -8, 8); } },
+        ]),
       ];
       case 'acquire': return [
         field('Mode', acquire, 'mode', ['Sample', 'Peak detect', 'Average']),
