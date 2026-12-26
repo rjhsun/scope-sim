@@ -2,7 +2,7 @@
 
 An oscilloscope simulator for learning to acquire, display and measure an unknown signal.
 
-The simulation is nearly complete. The four boards, the probes and their grounding faults, the generator, the edge and pulse width triggers, all menus, measurements, cursors, math, FFT, peak detect, averaging, Auto Scale, Default Setup, the ten challenges and Help work. Step 9 of `PLAN.md` is left.
+The simulation is nearly complete. The four boards, the probes and their grounding faults, the generator, the edge and pulse width triggers, all menus, measurements, cursors, math, FFT, peak detect, averaging, Auto Scale, Default Setup, the ten challenges and Help work. Browser tests are left.
 
 ## Develop
 
@@ -18,6 +18,8 @@ pnpm dev
 | `pnpm dev` | Serves the page while editing |
 | `pnpm build` | Checks types and builds the site into `dist` |
 | `pnpm test` | Runs the unit tests |
+
+Start the workflow in `.github/workflows/pages.yml` from the Actions tab to publish the site at `/scope-sim/`.
 
 ## Files
 

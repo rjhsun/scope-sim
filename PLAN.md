@@ -308,7 +308,7 @@ Store the start time and the settings of a record, then compute its samples when
 
 Run acquisition, measurements and FFT in a web worker. Draw the screen on a 2D canvas. Use sin(x)/x interpolation when samples are sparse and minimum to maximum columns when they are dense. Overlay the sweeps captured in each frame so an unstable trigger looks unstable.
 
-Aim for at least 30 frames per second with four channels at 100k points. Reading the signals takes 2 to 104 ms for that many points. The slowest case is a 10 MHz clock on a slow time scale, so speed it up in step 9 if it shows. With one 25 MHz square wave at 100 µs/div, a frame of 4 sweeps takes about 100 ms. The boards stay near 40 ms, with peaks up to 140 ms. The panel stays smooth, because that work runs in the worker.
+Aim for at least 30 frames per second with four channels at 100k points. Reading the signals of one channel takes 1 to 13 ms for that many points. The slowest case is a 10 MHz clock on a slow time scale, where a frame of 4 sweeps takes about 35 ms. The FFT of 100k points takes about 37 ms. The panel stays smooth, because that work runs in the worker.
 
 ## Files
 
@@ -338,7 +338,7 @@ Keep `signals`, `circuit`, `scope` and `challenges` free of page code so unit te
 | 6 | Measurements, cursors, acquisition modes and math. Done | Readings match known signals within the expected resolution |
 | 7 | FFT and pulse width trigger. Done | The hidden tone and the rare glitch can both be found |
 | 8 | Challenges and help. Done | All ten can be solved from the front panel alone |
-| 9 | Touch, keyboard, speed and publishing | Browser tests pass in Chromium and WebKit |
+| 9 | Touch, keyboard, speed and publishing. Done except for the browser tests, which need Playwright | Browser tests pass in Chromium and WebKit |
 
 Step 1 comes first because the look and feel carry the most risk. It needs no build tools.
 
@@ -366,6 +366,8 @@ Step 1 comes first because the look and feel carry the most risk. It needs no bu
 | Playwright WebKit | Suggested | Safari and iPad checks in step 9 | Free, open source |
 | Git for Windows | Suggested | Commits from the command line | Free, GPL 2 |
 | ngspice | Optional | Independent check of the circuit models in step 2 | Free, mostly BSD |
+
+The publishing workflow runs only when started by hand from the Actions tab. Change its trigger to every push once the site is public.
 
 Fallbacks without the last three:
 
