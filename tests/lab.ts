@@ -13,6 +13,8 @@ import { instant, later } from '../src/signals/time';
 import { steady } from '../src/signals/wave';
 import type { Wave } from '../src/signals/wave';
 
+/** A step through one pole. Its 10 to 90 percent time is 2.197 time constants. */
+export const smooth = (rise: number) => ({ direct: 0, modes: [{ pole: { re: -2.197 / rise, im: 0 }, residue: { re: 2.197 / rise, im: 0 } }] });
 export const plain = (wave: Wave): Signal => through(wave, { direct: 1, modes: [] });
 const nothing = plain(steady(0));
 

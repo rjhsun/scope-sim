@@ -8,7 +8,7 @@ describe('modes', () => {
   const wave = plain(sine(2, 1000));
 
   test('Auto sweeps without a trigger, and Normal keeps the last trace', () => {
-    const lab = new Lab(wave);
+    const lab = new Lab(wave, (s) => { s.memory = 1e4; });
     lab.run(1);
     expect(lab.frame.state).toBe('Trig’d');
     lab.change((s) => { s.trigger.level = 3; });
@@ -79,7 +79,7 @@ describe('modes', () => {
   test('holdoff steadies a burst', () => {
     const burst = plain(bits('01010011010110010101', 1e-5, 1e-8, { low: 0, high: 3.3, period: 1e-3 }));
     const look = (holdoff: number) => {
-      const lab = new Lab(burst, (s) => { s.tdiv = 1e-5; Object.assign(s.trigger, { level: 1.5, slope: 'Falling', holdoff }); });
+      const lab = new Lab(burst, (s) => { s.tdiv = 1e-5; s.memory = 1e4; Object.assign(s.trigger, { level: 1.5, slope: 'Falling', holdoff }); });
       lab.run(1);
       const seen = new Set<string>();
       for (let i = 0; i < 30; i++) {

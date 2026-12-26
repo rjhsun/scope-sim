@@ -3,8 +3,8 @@ import type { Mode } from '../scope/scope';
 import type { Settings } from '../scope/settings';
 
 /** A channel number from 0 to 3, or a named menu. */
-export type Menu = number | 'trigger';
-export const menuName = (menu: Menu): string => (menu === 'trigger' ? 'Trigger' : `Channel ${menu + 1}`);
+export type Menu = number | 'trigger' | 'measure' | 'cursors' | 'math' | 'acquire' | 'display';
+export const menuName = (menu: Menu): string => (typeof menu === 'number' ? `Channel ${menu + 1}` : menu[0]!.toUpperCase() + menu.slice(1));
 
 /** What an undo brings back. */
 export interface Setup {

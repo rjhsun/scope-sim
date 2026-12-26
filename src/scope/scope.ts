@@ -5,9 +5,11 @@ import { between, later } from '../signals/time';
 import type { Instant } from '../signals/time';
 import { autoScale } from './autoscale';
 import { couple } from './coupling';
-import { view } from './record';
+import { readings } from './measure';
+import type { Reading } from './measure';
+import { TAPS, gainsFromPeaks, mathView, readSamples, view } from './record';
 import type { Record, Trace } from './record';
-import { DIVISIONS, sampleRate } from './settings';
+import { DIVISIONS, isAcquired, sampleRate } from './settings';
 import type { Settings } from './settings';
 import { eventIn, extremes, findEdge, periodOf } from './trigger';
 import type { Primed } from './trigger';
@@ -31,6 +33,10 @@ export interface Frame {
   traces: Trace[] | null;
   /** Sweeps drawn on top of each other. */
   sweeps: number;
+  /** One for each measurement in the settings. */
+  readings: Reading[];
+  /** Whether math lacks samples of a source. A new sweep then helps. */
+  mathless: boolean;
   /** The middle of the trigger signal, after the command that asks for it. */
   middle?: number;
   /** The settings that Auto Scale found, or null when it found no signal. */
@@ -47,6 +53,8 @@ const LOOKS = 20000;
 const MOST_SWEEPS = 4;
 /** Samples to read for one picture. */
 const MOST_SAMPLES = 4e5;
+/** Time between two sets of readings, so they stay legible. */
+const READING_TIME = 0.25;
 const LINE: Signal = { offset: 0, sines: [{ ampl: 1, freq: PARTS.mains, phase: 0 }], runs: [] };
 
 /** The instrument behind the panel. It lives on a clock that the caller moves forward. */
@@ -61,6 +69,11 @@ export class Scope {
   private shown: Record[] = [];
   private lastEdge: Instant | null = null;
   private fresh = true;
+  private readings: Reading[] = [];
+  private readAt: Instant | null = null;
+  private unread = true;
+  /** The running average, and what it belongs to. */
+  private average: { key: string; inputs: Inputs; sweeps: number; means: (Float64Array | null)[] } | null = null;
   private count = 0;
   private middle: number | undefined;
   private scaled: Settings | null | undefined;
@@ -72,7 +85,7 @@ export class Scope {
   }
 
   set(settings: Settings, inputs: Inputs): void {
-    const timing = ({ tdiv, delay, trigger, memory }: Settings) => JSON.stringify([tdiv, delay, trigger, memory]);
+    const timing = ({ tdiv, delay, trigger, memory, acquire }: Settings) => JSON.stringify([tdiv, delay, trigger, memory, acquire]);
     const again = timing(settings) !== timing(this.settings) || sampleRate(settings) !== sampleRate(this.settings);
     // New signals do not start the scope over, so it still catches an event that comes with them.
     if (inputs !== this.inputs) this.primed = { below: false, above: false };
@@ -117,6 +130,7 @@ export class Scope {
     this.mode = mode;
     this.forced = false;
     this.fresh = true;
+    this.average = null;
     if (mode !== 'stop') this.arm();
   }
 
@@ -126,13 +140,19 @@ export class Scope {
     if (this.mode !== 'stop') this.acquire();
     const { settings } = this;
     const last = this.shown.at(-1);
+    const math = last && settings.math.op !== 'Off' ? [last] : [];
+    this.takeReadings(last);
     const frame: Frame = {
       state: this.state(),
       mode: this.mode,
       rate: this.mode === 'stop' && last ? 1 / last.step : sampleRate(settings),
-      traces: this.fresh ? this.shown.flatMap((record) => settings.channels.flatMap((channel, i) => (
-        channel.on && record.inputs[i] ? view(record, i, settings, channel) ?? [] : []))) : null,
+      traces: this.fresh ? [
+        ...this.shown.flatMap((record) => settings.channels.flatMap((channel, i) => (channel.on && record.inputs[i] ? view(record, i, settings, channel) ?? [] : []))),
+        ...math.flatMap((record) => mathView(record, settings) ?? []),
+      ] : null,
       sweeps: this.shown.length,
+      readings: this.readings,
+      mathless: math.some(({ inputs }) => !inputs[settings.math.a] || !inputs[settings.math.b]),
       ...(this.middle === undefined ? {} : { middle: this.middle }),
       ...(this.scaled === undefined ? {} : { scaled: this.scaled }),
     };
@@ -141,16 +161,26 @@ export class Scope {
     return frame;
   }
 
+  private takeReadings(last: Record | undefined): void {
+    this.unread ||= this.fresh;
+    const due = !this.readAt || this.mode === 'stop' || between(this.readAt, this.now) >= READING_TIME || this.readings.length !== this.settings.measures.length;
+    if (!this.unread || !due) return;
+    this.readings = readings(last, this.settings);
+    this.readAt = this.now;
+    this.unread = false;
+  }
+
   private source(): Signal {
     const { source, coupling } = this.settings.trigger;
     return source === 5 ? LINE : couple(this.inputs[source]!, coupling);
   }
 
-  /** The record reaches equally far to both sides of the screen center. */
-  private span(): { from: number; to: number; step: number } {
-    const { delay, memory } = this.settings;
+  /** The record reaches equally far to both sides of the screen center. An average keeps only what the screen needs. */
+  private span(): { from: number; count: number; step: number } {
+    const { delay, memory, tdiv, acquire } = this.settings;
     const step = 1 / sampleRate(this.settings);
-    return { from: delay - (memory / 2) * step, to: delay + (memory / 2) * step, step };
+    const count = acquire.mode === 'Average' ? Math.min(memory, 2 * Math.ceil((DIVISIONS.across / 2) * tdiv / step + TAPS)) : memory;
+    return { from: delay - (count / 2) * step, count, step };
   }
 
   /** Start to fill the memory. A trigger counts once the part before it is full. */
@@ -175,7 +205,7 @@ export class Scope {
 
   private acquire(): void {
     const { settings } = this;
-    const on = settings.channels.filter((channel) => channel.on).length;
+    const on = settings.channels.filter((_, i) => isAcquired(settings, i)).length;
     const read = DIVISIONS.across * settings.tdiv * sampleRate(settings) * Math.max(1, on);
     const most = this.mode === 'single' ? 1 : clamp(Math.floor(MOST_SAMPLES / read), 1, MOST_SWEEPS);
     const caught: Record[] = [];
@@ -190,7 +220,8 @@ export class Scope {
       this.rearm(at);
       if (!triggered) break;
     }
-    if (caught.length) { this.shown = caught; this.fresh = true; }
+    // Each average already holds the sweeps before it.
+    if (caught.length) { this.shown = settings.acquire.mode === 'Average' ? caught.slice(-1) : caught; this.fresh = true; }
   }
 
   private search(): { at: Instant; triggered: boolean } | null {
@@ -228,18 +259,39 @@ export class Scope {
   }
 
   private capture(trigger: Instant, triggered: boolean): Record {
-    const { from, step } = this.span();
+    const { settings } = this;
+    const { from, count, step } = this.span();
+    const averages = settings.acquire.mode === 'Average';
     this.count++;
-    return {
+    const record: Record = {
       trigger,
       triggered,
-      // The sample clock runs on its own, so the trigger falls anywhere between two samples.
-      first: from + this.random() * step,
+      // The sample clock runs on its own, so the trigger falls anywhere between two samples. An average lines them up.
+      first: from + (averages ? 0 : this.random() * step),
       step,
-      count: this.settings.memory,
+      count,
       seed: this.count,
-      inputs: this.settings.channels.map(({ on, scale, pos, invert }, i) => (on ? { signal: this.inputs[i]!, scale, pos, invert } : null)),
+      peaks: settings.acquire.mode === 'Peak detect' && gainsFromPeaks(step),
+      means: null,
+      inputs: settings.channels.map(({ scale, pos, invert }, i) => (isAcquired(settings, i) ? { signal: this.inputs[i]!, scale, pos, invert } : null)),
     };
+    return averages ? this.addToAverage(record) : record;
+  }
+
+  private addToAverage(record: Record): Record {
+    const { first, step, count, inputs } = record;
+    const key = JSON.stringify([first, step, count, inputs.map((input) => input && [input.scale, input.pos, input.invert])]);
+    if (this.average?.key !== key || this.average.inputs !== this.inputs) {
+      this.average = { key, inputs: this.inputs, sweeps: 0, means: inputs.map((input) => input && new Float64Array(count)) };
+    }
+    const { average } = this;
+    average.sweeps = Math.min(average.sweeps + 1, this.settings.acquire.count);
+    average.means.forEach((mean, i) => {
+      if (!mean) return;
+      const samples = readSamples(record, i, 0, count);
+      for (let k = 0; k < count; k++) mean[k]! += (samples[k]! - mean[k]!) / average.sweeps;
+    });
+    return { ...record, means: average.means };
   }
 
   /** Get ready for the next trigger, then skip most of the time that is left before now. */

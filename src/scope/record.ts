@@ -4,7 +4,8 @@ import { clamp } from '../number';
 import { noise } from '../signals/noise';
 import { later } from '../signals/time';
 import type { Instant } from '../signals/time';
-import { DIVISIONS } from './settings';
+import { peaks } from './peaks';
+import { DIVISIONS, FASTEST_RATE } from './settings';
 import type { Channel, Settings } from './settings';
 
 /** Steps of the 8 bit converter in one division. The range covers a little more than the screen. */
@@ -26,17 +27,33 @@ export interface Record {
   step: number;
   count: number;
   seed: number;
+  /** Whether each pair of samples holds the lowest and the highest value of its time. */
+  peaks: boolean;
+  /** Averages over several sweeps, in place of the samples. */
+  means: (Float64Array | null)[] | null;
   inputs: ({ signal: Signal; scale: number; pos: number; invert: boolean } | null)[];
 }
+
+/** Whether peak detect sees more than the samples do. At the fastest rate it takes every one of them anyway. */
+export const gainsFromPeaks = (step: number): boolean => step > 1.01 / FASTEST_RATE;
 
 let buffer = new Float64Array(0);
 
 /** Read samples from the memory, in volts at the input. The result stays valid until the next call. */
 export function readSamples(record: Record, channel: number, from: number, count: number): Float64Array {
+  if (record.means) return record.means[channel]!.subarray(from, from + count);
   if (buffer.length < count) buffer = new Float64Array(count);
   const out = buffer.subarray(0, count);
   const { signal, scale, pos } = record.inputs[channel]!;
-  sample(signal, later(record.trigger, record.first + from * record.step), record.step, out);
+  const time = (index: number) => later(record.trigger, record.first + index * record.step);
+  if (record.peaks) {
+    const pair = from >> 1;
+    const { low, high } = peaks(signal, time(2 * pair), 2 * record.step, ((from + count + 1) >> 1) - pair);
+    for (let i = 0; i < count; i++) {
+      const index = from + i;
+      out[i] = (index & 1 ? high : low)[(index >> 1) - pair]!;
+    }
+  } else sample(signal, time(from), record.step, out);
   const spread = Math.hypot(NOISE.divisions, NOISE.volts / scale);
   const start = record.seed * 7919 + channel * 16411 + from;
   for (let i = 0; i < count; i++) {
@@ -48,6 +65,7 @@ export function readSamples(record: Record, channel: number, from: number, count
 
 /** A line across the screen. Places run from 0 to 1 across, and values are divisions above the center. */
 export interface Trace {
+  /** 0 to 3 for the channels, 4 for math. */
   channel: number;
   from: number;
   step: number;
@@ -59,10 +77,36 @@ export interface Trace {
 /** Columns in the full width. Two for each pixel of the original panel size. */
 export const COLUMNS = 712;
 /** Samples on each side that shape an interpolated point. */
-const TAPS = 10;
+export const TAPS = 10;
+
+type Read = (from: number, count: number) => Float64Array;
 
 /** Turn the part of a record that is on the screen into a trace, or null when none of it is. */
-export function view(record: Record, channel: number, { tdiv, delay }: Settings, { scale, pos, invert }: Channel): Trace | null {
+export function view(record: Record, channel: number, settings: Settings, { scale, pos, invert }: Channel): Trace | null {
+  // A record that was taken the other way up turns over at once.
+  const size = invert === record.inputs[channel]!.invert ? scale : -scale;
+  return trace(record, channel, settings, (from, count) => readSamples(record, channel, from, count), (volts) => volts / size + pos);
+}
+
+/** The math trace, or null when the record lacks one of its sources. */
+export function mathView(record: Record, settings: Settings): Trace | null {
+  const { op, a, b, scale, pos } = settings.math;
+  const [first, second] = [record.inputs[a], record.inputs[b]];
+  if (op === 'Off' || !first || !second) return null;
+  // The volts that the learner reads, the right way up.
+  const factor = (channel: number, { invert }: { invert: boolean }) => settings.channels[channel]!.ratio * (settings.channels[channel]!.invert === invert ? 1 : -1);
+  const [p, q] = [factor(a, first), factor(b, second)];
+  const combine = { 'A + B': (x: number, y: number) => x + y, 'A − B': (x: number, y: number) => x - y, 'A × B': (x: number, y: number) => x * y }[op];
+  const read: Read = (from, count) => {
+    const values = Float64Array.from(readSamples(record, a, from, count));
+    const others = readSamples(record, b, from, count);
+    for (let i = 0; i < count; i++) values[i] = combine(p * values[i]!, q * others[i]!);
+    return values;
+  };
+  return trace(record, 4, settings, read, (value) => value / scale + pos);
+}
+
+function trace(record: Record, channel: number, { tdiv, delay }: Settings, read: Read, toDivisions: (value: number) => number): Trace | null {
   const width = DIVISIONS.across * tdiv;
   const left = delay - width / 2;
   const { first, step, count } = record;
@@ -70,9 +114,6 @@ export function view(record: Record, channel: number, { tdiv, delay }: Settings,
   const start = Math.max(0, Math.ceil((left - first) / step - 1e-6));
   const end = Math.min(count - 1, Math.floor((left + width - first) / step + 1e-6));
   const across = width / step;
-  // A record that was taken the other way up turns over at once.
-  const size = invert === record.inputs[channel]!.invert ? scale : -scale;
-  const toDivisions = (volts: number) => volts / size + pos;
 
   if (across < COLUMNS) {
     // Few samples. Draw the smooth curve that passes through them.
@@ -80,7 +121,7 @@ export function view(record: Record, channel: number, { tdiv, delay }: Settings,
     const firstColumn = Math.max(0, Math.ceil(place(0) * COLUMNS - 1e-6));
     if (lastColumn < firstColumn) return null;
     const base = Math.max(0, start - TAPS);
-    const values = readSamples(record, channel, base, Math.min(count - 1, end + TAPS) - base + 1);
+    const values = read(base, Math.min(count - 1, end + TAPS) - base + 1);
     const low = new Float32Array(lastColumn - firstColumn + 1);
     for (let i = 0; i < low.length; i++) {
       const at = (left + ((firstColumn + i) / COLUMNS) * width - first) / step - base;
@@ -90,7 +131,7 @@ export function view(record: Record, channel: number, { tdiv, delay }: Settings,
   }
 
   if (end < start) return null;
-  const values = readSamples(record, channel, start, end - start + 1);
+  const values = read(start, end - start + 1);
   if (across < 2 * COLUMNS) return { channel, from: place(start), step: step / width, low: Float32Array.from(values, toDivisions), high: null };
 
   // Many samples. Draw the range that each column covers.
@@ -114,7 +155,7 @@ export function view(record: Record, channel: number, { tdiv, delay }: Settings,
 }
 
 /** sin(x)/x interpolation with a smooth window. */
-function interpolate(values: Float64Array, at: number): number {
+export function interpolate(values: Float64Array, at: number): number {
   const near = Math.floor(at);
   const part = at - near;
   if (part < 1e-9) return values[clamp(near, 0, values.length - 1)]!;

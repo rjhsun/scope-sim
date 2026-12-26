@@ -5,6 +5,7 @@ import { $, el, key, toast, watch } from './dom';
 import { knob } from './knob';
 import { shownLevel, turnLevel } from './level';
 import { COLORS, SOURCES, shownVolts } from './screen';
+import { menuName } from './state';
 import type { Menu, PanelState } from './state';
 
 export interface PanelActions {
@@ -50,8 +51,12 @@ export function buildPanel(state: PanelState, { changed, press, open, autoScale,
   $('g-run').append(run, single, key('Auto Scale', autoScale), key('Default Setup', defaultSetup));
 
   // Tools
-  for (const [label, step] of [['Measure', 6], ['Cursors', 6], ['Math', 6], ['Acquire', 6], ['Display', 6], ['Help', 8]] as const) $('g-tools').append(later(label, step));
-  $('g-tools').append(key('Light/Dark', theme), key('Reset Bench', resetBench));
+  for (const name of ['measure', 'cursors', 'math', 'acquire', 'display'] as const) {
+    const tool = key(menuName(name), () => open(name));
+    watch(() => { tool.classList.toggle('lit', state.menu === name); });
+    $('g-tools').append(tool);
+  }
+  $('g-tools').append(later('Help', 8), key('Light/Dark', theme), key('Reset Bench', resetBench));
 
   // Vertical
   for (let i = 0; i < 4; i++) {

@@ -15,6 +15,12 @@ export function si(value: number, unit: string, digits = 3): string {
   return `${rounded < 0 ? '−' : ''}${scaled.toFixed(places)} ${letter}${unit}`;
 }
 
+/** A readout. Decibels, percent and degrees take no SI prefix. */
+export function reading(value: number, unit: string): string {
+  if (!Number.isFinite(value)) return '---';
+  return /^(dB|%|°)/.test(unit) ? `${value.toFixed(1).replace('-', '−')} ${unit}` : si(value, unit);
+}
+
 /** Next value in the 1, 2, 5 sequence. */
 export function step125(value: number, direction: number): number {
   const decade = Math.floor(Math.log10(value) + 1e-9);

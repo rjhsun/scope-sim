@@ -52,7 +52,7 @@ describe('trigger coupling', () => {
   test('HF reject steadies a slow sine under fast noise', () => {
     const noisy = join(plain(sine(2, 1000)), plain(sine(0.8, 1.37e6)));
     const spread = (coupling: 'DC' | 'HF reject') => {
-      const lab = new Lab(noisy, (s) => { s.trigger.coupling = coupling; s.trigger.slope = 'Rising'; s.tdiv = 2e-4; });
+      const lab = new Lab(noisy, (s) => { s.trigger.coupling = coupling; s.trigger.slope = 'Rising'; s.tdiv = 2e-4; s.memory = 1e4; });
       let falling = 0;
       for (let i = 0; i < 40; i++) {
         lab.run(0.04);

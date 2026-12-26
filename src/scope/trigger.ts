@@ -4,12 +4,14 @@ import { between, later, phaseIn, wrap } from '../signals/time';
 import type { Instant } from '../signals/time';
 
 /** Times in a cycle where a part of a signal can turn. It runs one way between them, or nearly so. */
-interface Grid {
+export interface Grid {
   period: number;
   start: Instant;
   at: number[];
   /** Amplitude of a sine. Anything else always counts. */
   size: number;
+  /** The part by itself, around 0 V. */
+  part: Signal;
 }
 
 /** Points in one cycle of a sine. */
@@ -22,13 +24,14 @@ const origin: Instant = { whole: 0, part: 0 };
 
 const known = new WeakMap<Signal, Grid[]>();
 
-function gridsOf(signal: Signal): Grid[] {
+export function gridsOf(signal: Signal): Grid[] {
   const found = known.get(signal);
   if (found) return found;
-  const grids: Grid[] = signal.sines.filter(({ ampl }) => ampl > 1e-9).map(({ ampl, freq }) => ({
-    period: 1 / freq, start: origin, at: Array.from({ length: SINE_POINTS }, (_, i) => i / SINE_POINTS / freq), size: ampl,
+  const grids: Grid[] = signal.sines.filter(({ ampl }) => ampl > 1e-9).map(({ ampl, freq, phase }) => ({
+    part: { offset: 0, sines: [{ ampl, freq, phase }], runs: [] }, period: 1 / freq, start: origin, at: Array.from({ length: SINE_POINTS }, (_, i) => i / SINE_POINTS / freq), size: ampl,
   }));
-  for (const { lines, poles, startRe, startIm } of signal.runs) {
+  for (const run of signal.runs) {
+    const { lines, poles, startRe, startIm } = run;
     const at: number[] = [];
     lines.at.forEach((begin, i) => {
       const length = (lines.at[i + 1] ?? lines.period) - begin;
@@ -46,7 +49,7 @@ function gridsOf(signal: Signal): Grid[] {
       });
       at.push(...offsets.filter((x) => x < length).map((x) => begin + x));
     });
-    grids.push({ period: lines.period, start: lines.start, at: [...new Set(at)].sort((a, b) => a - b), size: Infinity });
+    grids.push({ part: { offset: 0, sines: [], runs: [run] }, period: lines.period, start: lines.start, at: [...new Set(at)].sort((a, b) => a - b), size: Infinity });
   }
   known.set(signal, grids);
   return grids;

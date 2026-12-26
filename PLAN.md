@@ -91,7 +91,15 @@ Compute every reading from the acquired samples, never from the source settings.
 
 Time an edge only when its 10 and 90 percent points are both on the screen. Mark a rise or fall time with a less than sign when the sample spacing limits it. Show dashes for phase when the two signals are unrelated.
 
+Time a noisy edge from the share of samples on each side of its middle, because the first or last crossing comes early or late. Read at most 4 times a second, so the numbers stay legible.
+
 Keep the sample rate and length with each record. A stopped trace then shows the rate it was captured at, and blank space beyond its ends.
+
+### Acquisition modes
+
+- **Sample** takes one value for each sample time
+- **Peak detect** keeps the lowest and highest value of each pair of sample times, worked out from the signal between them. A 40 ns glitch then shows on any time scale
+- **Average** keeps a running mean of up to 256 sweeps. It holds only the part on the screen, and starts over after any change of signal or settings
 
 ### FFT
 
@@ -323,7 +331,7 @@ Keep `signals`, `circuit`, `scope` and `challenges` free of page code so unit te
 | 3 | Acquisition, edge trigger, Auto, Normal and Single, screen drawing. Done | A generator sine locks, stops and rescales correctly |
 | 4 | Vertical, horizontal, trigger and channel menus, Auto Scale, Default Setup. Done | Every control in the first six rows of the controls table works, except the pulse width trigger |
 | 5 | Probes, grounding faults and all four boards. Done | Every row of the fault table reproduces |
-| 6 | Measurements, cursors, acquisition modes and math | Readings match known signals within the expected resolution |
+| 6 | Measurements, cursors, acquisition modes and math. Done | Readings match known signals within the expected resolution |
 | 7 | FFT and pulse width trigger | The hidden tone and the rare glitch can both be found |
 | 8 | Challenges and help | All ten can be solved from the front panel alone |
 | 9 | Touch, keyboard, speed and publishing | Browser tests pass in Chromium and WebKit |
