@@ -82,10 +82,8 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     const board = svg('g', { transform: `translate(${x} ${y})` }, `<rect class="pcb" width="${PCB.w[layout]}" height="${PCB.h}" rx="7"/>${art}`);
     if (bench.board === 'Digital') board.append(pushButton());
     $('layer-board').replaceChildren(board, ...(bench.board === 'Filter' ? [bananaCables()] : []));
-    // Names and values lie above the probes, so cables and clips never hide them.
-    const values = svg('g', { transform: `translate(${x} ${y})` });
-    values.append(...board.querySelectorAll('.value'));
-    $('layer-names').replaceChildren(values, ...points().map((point) => {
+    // Probes lie over the names, like real probes over a printed board.
+    $('layer-names').replaceChildren(...points().map((point) => {
       const { x: cx, y: cy } = spotOf(point);
       return svg('text', { class: point.place === bench.board ? 'name' : 'name off-board', x: cx, y: cy + 24 }, point.name);
     }));

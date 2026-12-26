@@ -69,7 +69,7 @@ test('board names stay readable, and resting probes stay clear', async ({ page }
         const [across, down] = [Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left), Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top)];
         if (across > 1 && down > 4) found.push(`${a.name} meets ${b.name}`);
       };
-      const names = all('#layer-names text');
+      const names = all('#layer-names text, #layer-board .value');
       names.forEach((a, i) => [...names.slice(i + 1), ...all('#layer-board .symbol, #layer-board .part')].forEach((b) => meet(a, b)));
       const edge = document.querySelector('.pcb')!.getBoundingClientRect().right;
       for (const { name, box } of all('#layer-names .name:not(.off-board)')) if (box.right > edge - 3) found.push(`${name} leaves the board`);
@@ -78,6 +78,10 @@ test('board names stay readable, and resting probes stay clear', async ({ page }
     });
     expect(problems, board).toEqual([]);
   }
+});
+
+test('a probe covers the names below it', async ({ page }) => {
+  expect(await page.evaluate(() => [...document.querySelectorAll('#bench > g')].map(({ id }) => id))).toEqual(['layer-board', 'layer-points', 'layer-names', 'layer-probes']);
 });
 
 test('knobs turn by drag and arrow keys, and push by press and Enter', async ({ page }) => {
