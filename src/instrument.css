@@ -23,10 +23,10 @@
 }
 .scope { position: absolute; left: 0; top: 0; width: 1008px; height: 470px; border-radius: 15px; }
 .bezel {
-  position: absolute; left: 11px; top: 9px; width: 524px; height: 363px; border-radius: 9px;
+  position: absolute; left: 11px; top: 9px; width: 524px; height: 384px; border-radius: 9px;
   background: linear-gradient(#1c1f24, #0b0d10 12%); box-shadow: inset 0 2px 5px #000, 0 1px 0 var(--shine);
 }
-#screen { position: absolute; left: 12px; top: 5px; width: 500px; height: 316px; border-radius: 3px; }
+#screen { position: absolute; left: 12px; top: 5px; width: 500px; height: 337px; border-radius: 3px; }
 .soft-labels { position: absolute; left: 12px; right: 12px; bottom: 4px; height: 37px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
 .soft-labels button {
   border: 0; border-radius: 3px; background: linear-gradient(#323943, #20252c); color: #cfd6df; font-size: 11.500px; line-height: 1.250; padding: 2px 2px; overflow: hidden; white-space: nowrap;
@@ -34,20 +34,20 @@
 .soft-labels button b { display: block; font-size: 13px; font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; }
 .soft-labels button.active { background: linear-gradient(#2f68c4, #1d4488); }
 .soft-labels .none { background: #14171b; border-radius: 3px; cursor: default; }
-.soft-keys { position: absolute; left: 23px; top: 377px; width: 500px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+.soft-keys { position: absolute; left: 23px; top: 398px; width: 500px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
 .soft-keys .key { height: 19px; margin: 0 17px; border-radius: 9px; }
 /* The touch area fills the space around each key. */
 .key { position: relative; }
 .key::before { content: ""; position: absolute; inset: -4px; }
 .soft-keys .key::before { inset: -5px -18px -10px; }
-.pop { position: absolute; bottom: 44px; min-width: 82px; max-height: 306px; padding: 3px; border-radius: 4px; background: #23282f; border: 1px solid #566070; color: #e4e9ef; font-size: 12.500px; z-index: 2; }
+.pop { position: absolute; bottom: 44px; min-width: 82px; max-height: 327px; padding: 3px; border-radius: 4px; background: #23282f; border: 1px solid #566070; color: #e4e9ef; font-size: 12.500px; z-index: 2; }
 .pop.wide { column-count: 4; column-gap: 2px; width: 384px; }
 .pop button { display: block; width: 100%; border: 0; background: none; color: inherit; text-align: left; padding: 3px 8px; border-radius: 3px; line-height: 1.300; white-space: nowrap; }
 @media (pointer: coarse) { .pop button { padding-block: 6px; } }
 .pop button.on { background: #2f68cf; color: #fff; }
 .pop button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 /* Notices share the line with the menu name, so they never cover a trace. */
-.notices { position: absolute; right: 12px; top: 304px; display: flex; gap: 6px; z-index: 1; }
+.notices { position: absolute; right: 12px; top: 325px; display: flex; gap: 6px; z-index: 1; }
 .toast { height: 17px; padding: 0 8px; border-radius: 4px; background: #2b323b; color: #fff; font-size: 12px; line-height: 17px; white-space: nowrap; }
 #undo { padding-right: 0; display: flex; gap: 9px; }
 #undo button { position: relative; padding: 0 10px; border: 0; border-radius: 0 4px 4px 0; background: #2f68cf; color: #fff; font-weight: 600; line-height: 17px; }
@@ -59,7 +59,7 @@
 #help { bottom: 61px; padding: 8px 14px; font-size: 14px; line-height: 22px; }
 #help ul { margin: 0; padding-left: 18px; }
 #confirm { top: 130px; left: 72px; width: 380px; padding: 18px; font-size: 15px; font-weight: 600; text-align: center; }
-.plate { position: absolute; left: 25px; top: 415px; margin: 0; display: flex; align-items: center; font-size: 24px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.plate { position: absolute; left: 25px; top: 427px; margin: 0; display: flex; align-items: center; font-size: 24px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
 .plate small { font-size: 16px; font-weight: 400; letter-spacing: .02em; color: var(--print); margin-left: 12px; }
 
 /* Printed outlines around each section */
@@ -185,6 +185,7 @@
 .point.near circle:first-child { stroke: #fff; stroke-width: 5; }
 #bench .name { font-size: 13px; text-anchor: middle; font-weight: 600; fill: #fff; stroke: #11604a; stroke-width: 3; paint-order: stroke; }
 #bench .name.off-board { fill: var(--ink); stroke: none; }
+#bench .name.beside { text-anchor: end; }
 .push { pointer-events: auto; cursor: pointer; }
 .push:focus { outline: none; }
 .push:focus-visible .part { stroke: #fff; stroke-width: 2; }

@@ -25,8 +25,8 @@ const SHORT: Partial<Record<MeasureType, string>> = {
 };
 
 const LABEL = '11.500px system-ui';
-const SCREEN = { w: 500, h: 316 };
-const GRID = { x: 20, y: 30, w: 356, h: 272 };
+const SCREEN = { w: 500, h: 337 };
+const GRID = { x: 20, y: 30, w: 356, h: 293 };
 const STATE_COLORS: Record<State, string> = { Stop: '#ff8b80', Wait: '#ffd83d', Auto: '#ffd83d', Triggered: '#6fe58a' };
 
 const toY = (divisions: number) => GRID.y + GRID.h / 2 - divisions * (GRID.h / 8);
@@ -190,10 +190,10 @@ function drawHeading(g: CanvasRenderingContext2D, { channels }: Settings, menu: 
   g.fillStyle = typeof menu === 'number' ? COLORS[menu]! : '#cfd6df';
   g.font = '600 11px system-ui';
   const heading = `${menuName(menu)}${typeof menu === 'number' && !channels[menu]!.on ? ', off' : ''}`;
-  g.fillText(heading, 2, 309.5);
+  g.fillText(heading, 2, 330.5);
   const { width } = g.measureText(heading);
   g.globalAlpha = 0.45;
-  g.fillRect(width + 8, 309, 490 - width, 1);
+  g.fillRect(width + 8, 330, 490 - width, 1);
   g.globalAlpha = 1;
 }
 

@@ -85,6 +85,8 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     // Probes lie over the names, like real probes over a printed board.
     $('layer-names').replaceChildren(...points().map((point) => {
       const { x: cx, y: cy } = spotOf(point);
+      // The strip under the softkeys is low, so the names of the scope terminals stand beside them.
+      if (point.place === 'Scope') return svg('text', { class: 'name off-board beside', x: cx - 16, y: cy + 4.5 }, point.name);
       return svg('text', { class: point.place === bench.board ? 'name' : 'name off-board', x: cx, y: cy + 24 }, point.name);
     }));
     $('layer-points').replaceChildren(...points().map((point) => {
