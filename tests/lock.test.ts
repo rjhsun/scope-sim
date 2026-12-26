@@ -3,7 +3,7 @@ import type { Generator } from '../src/bench/generator';
 import { inputsFor } from '../src/bench/inputs';
 import { defaults, sampleRate } from '../src/scope/settings';
 import type { Settings } from '../src/scope/settings';
-import { Lab, at, range } from './lab';
+import { Lab, at, range, wired } from './lab';
 
 describe('a generator sine', () => {
   const generator: Generator = { shape: 'sine', freq: 1000, ampl: 2, offset: 0, duty: 0.2 };
@@ -11,7 +11,7 @@ describe('a generator sine', () => {
     const settings = defaults();
     settings.tdiv = tdiv;
     settings.channels[0]!.scale = 0.05;
-    return new Lab(inputsFor({ ...generator, freq }, settings.channels)[0]!, (own) => { Object.assign(own, settings); change(own); });
+    return new Lab(inputsFor(wired({ ...generator, freq }), settings.channels)[0]!, (own) => { Object.assign(own, settings); change(own); });
   };
 
   test.each([[25e6, 5e-9], [25e6, 1e-7], [1e6, 2e-7], [1e4, 5e-5], [1000, 1e-4], [1000, 5e-3], [50, 1e-2], [5, 0.1]])('%s Hz locks at %s s per division', (freq, tdiv) => {

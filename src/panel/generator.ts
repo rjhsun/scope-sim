@@ -7,8 +7,8 @@ const SHAPES: Record<Generator['shape'], string> = {
   sine: 'M2 8c4-9 8-9 11 0s7 9 11 0', square: 'M2 12V3h10v9h11V3', triangle: 'M2 8l5-6 10 11 6-6', pulse: 'M2 12h5V3h4v9h12',
 };
 
-/** Fill the function generator card. */
-export function buildGenerator(generator: Generator, changed: () => void): void {
+/** Fill the function generator card. The result sets its knobs back to coarse steps. */
+export function buildGenerator(generator: Generator, changed: () => void): () => void {
   for (const [shape, d] of Object.entries(SHAPES) as [Generator['shape'], string][]) {
     const button = el('button', { type: 'button', ariaLabel: shape, title: shape });
     button.innerHTML = `<svg viewBox="0 0 26 15"><path d="${d}"/></svg>`;
@@ -40,4 +40,5 @@ export function buildGenerator(generator: Generator, changed: () => void): void 
   row('Offset', offset, knob({ name: 'Generator offset', size: 28, travel: 6, quick: true, turn: stepped('offset', 0.05, -5, 5), push: () => { generator.offset = 0; changed(); }, text: offset }));
   // Only a pulse has a duty cycle to set.
   row('Duty', duty, knob({ name: 'Generator pulse duty cycle', size: 28, travel: 6, quick: true, turn: stepped('duty', 0.01, 0.05, 0.95), push: () => { generator.duty = 0.2; changed(); }, text: duty }), () => generator.shape === 'pulse');
+  return () => { Object.assign(fine, { freq: false, ampl: false }); };
 }

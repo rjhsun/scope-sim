@@ -73,7 +73,9 @@ export class Scope {
 
   set(settings: Settings, inputs: Inputs): void {
     const timing = ({ tdiv, delay, trigger, memory }: Settings) => JSON.stringify([tdiv, delay, trigger, memory]);
-    const again = inputs !== this.inputs || timing(settings) !== timing(this.settings) || sampleRate(settings) !== sampleRate(this.settings);
+    const again = timing(settings) !== timing(this.settings) || sampleRate(settings) !== sampleRate(this.settings);
+    // New signals do not start the scope over, so it still catches an event that comes with them.
+    if (inputs !== this.inputs) this.primed = { below: false, above: false };
     this.settings = settings;
     this.inputs = inputs;
     this.fresh = true;

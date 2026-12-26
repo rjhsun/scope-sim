@@ -1,0 +1,29 @@
+import type { BoardName } from '../bench/boards';
+
+/** Board drawings in a flat schematic style. Their coordinates match the test points of each board. */
+export const PCB = { w: 566, h: 140 };
+
+const words = (x: number, y: number, text: string, side = ''): string => `<text class="silk ${side}" x="${x}" y="${y}">${text}</text>`;
+const wire = (d: string): string => `<path class="wire" d="${d}"/>`;
+const symbol = (d: string): string => `<path class="symbol" d="${d}"/>`;
+const block = (x: number, y: number, w: number, h: number, name: string): string => `<rect class="part" x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>${words(x + w / 2, y + h / 2 + 4, name)}`;
+const earth = (x: number, y: number): string => symbol(`M${x - 8} ${y}h16m-13 4h10m-7 4h4`);
+/** Resistor centered on a point. */
+const resistor = (x: number, y: number, name: string): string => `${symbol(`M${x - 21} ${y}l3.500-7 7 14 7-14 7 14 7-14 7 14 3.500-7`)}${words(x, y - 12, name)}`;
+/** Parts that hang from a wire and end at ground. */
+const capacitor = (x: number, y: number, name: string): string => `${wire(`M${x} ${y}v14m0 6v12`)}${symbol(`M${x - 9} ${y + 14}h18m-18 6h18`)}${earth(x, y + 32)}${words(x + 13, y + 38, name, 'left')}`;
+const hangingResistor = (x: number, y: number, name: string): string => `${wire(`M${x} ${y}v6`)}${symbol(`M${x} ${y + 6}l7 3-14 6 14 6-14 6 14 6-7 3v4`)}${earth(x, y + 40)}${words(x + 14, y + 26, name, 'left')}`;
+const inductor = (x: number, y: number, name: string): string => `${symbol(`M${x - 24} ${y}a8 8 0 0 1 16 0a8 8 0 0 1 16 0a8 8 0 0 1 16 0`)}${words(x, y - 14, name)}`;
+
+/** Where the push button sits on the Digital board. */
+export const BUTTON = { x: 524, y: 58 };
+
+export const ART: Record<BoardName, string> = {
+  Filter: `${wire('M0 50H462')}${words(6, 66, 'Gen', 'left')}${resistor(108, 50, '1.6 kΩ')}${capacitor(212, 50, '10 nF')}
+    <path class="part" d="M252 28v44l40-22z"/>${words(266, 54, '2x')}
+    ${resistor(381, 50, '1 MΩ')}${hangingResistor(462, 50, '1 MΩ')}`,
+  Digital: `${wire('M80 34H150V58M80 28H240V58M80 22H330V58M80 16H420V58M474 58H506')}${block(18, 8, 62, 58, 'MCU')}${words(BUTTON.x, BUTTON.y + 34, 'Press')}`,
+  Power: `${wire('M60 50H290M338 50H484')}${block(16, 32, 48, 36, 'AC in')}${block(170, 32, 62, 36, 'Switcher')}
+    ${inductor(314, 50, '10 µH')}${capacitor(364, 50, '')}${block(474, 32, 40, 36, 'Load')}`,
+  Mystery: `${wire('M140 36V58M235 36V58M330 36V58M425 36V58')}${block(106, 10, 354, 26, 'What comes out?')}`,
+};

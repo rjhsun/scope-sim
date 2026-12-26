@@ -1,20 +1,20 @@
 import { Network } from '../circuit/network';
 import type { Response } from '../circuit/network';
-import { HUM, connect } from '../circuit/probe';
+import { HUM, connect, load } from '../circuit/probe';
 import type { FrontEnd } from '../circuit/probe';
 import { drive, inverted } from '../circuit/signal';
 import type { Signal } from '../circuit/signal';
-import { OUTPUT_RESISTANCE, output, sync } from './generator';
-import type { Generator } from './generator';
+import type { Instant } from '../signals/time';
+import { groundOf, nodeAt } from './bench';
+import type { Bench } from './bench';
+import { CIRCUITS } from './circuits';
 
 /** The channel settings that change what the scope receives. */
-type Front = FrontEnd & { invert: boolean };
+export type Front = FrontEnd & { invert: boolean };
+const EXT: Front = { coupling: 'DC', limit: false, invert: false };
 
 const solved = new Map<string, Map<string, Response>>();
 const driven = new Map<string, Signal>();
-
-const PROBE = { ten: true, trim: 0 };
-const TERMINALS = { output, sync };
 
 /** Remember a result. Turning one knob then leaves the other inputs alone. */
 function once<T>(store: Map<string, T>, key: string, make: () => T): T {
@@ -26,23 +26,34 @@ function once<T>(store: Map<string, T>, key: string, make: () => T): T {
   return value;
 }
 
-/**
- * What each input of the scope sees. Until the boards arrive, CH1 is on the generator output,
- * CH2 is on its sync output, and the other probes touch nothing.
- */
-export function inputsFor(generator: Generator, fronts: readonly Front[]): Signal[] {
-  const input = (terminal: keyof typeof TERMINALS | null, { coupling, limit, invert }: Front): Signal => {
-    const front = `${coupling} ${limit}`;
-    const responses = once(solved, `${terminal ? 'wired' : 'open'} ${front}`, () => {
+/** What CH1 to CH4 and EXT receive. The button starts its event at the moment pressed. */
+export function inputsFor(bench: Bench, fronts: readonly Front[], pressed: Instant | null = null): Signal[] {
+  return bench.probes.map(({ ten, trim, tip }, index) => {
+    const { coupling, limit, invert } = fronts[index] ?? EXT;
+    const node = tip === null ? null : nodeAt(bench, tip);
+    const circuit = node === null || node === 'gnd' ? null : CIRCUITS[node];
+    const ground = groundOf(bench, index);
+    // Other probes load the same circuit.
+    const others = circuit ? bench.probes.flatMap((other, i) => {
+      const at = other.tip === null || i === index ? 'gnd' : nodeAt(bench, other.tip);
+      return at !== 'gnd' && CIRCUITS[at] === circuit ? [{ at, ten: other.ten, trim: other.ten ? other.trim : 0 }] : [];
+    }) : [];
+
+    const setup = JSON.stringify([circuit?.name, node, ten, ten ? trim : 0, ground, coupling, limit, others]);
+    const responses = once(solved, setup, () => {
       const net = new Network();
-      if (terminal) net.source('generator', 'inside').resistor('inside', 'tip', OUTPUT_RESISTANCE);
-      return net.respond(connect(net, 'probe', PROBE, terminal ? 'spring' : 'shared', { coupling, limit }, terminal ? 'tip' : undefined));
+      circuit?.build(net);
+      others.forEach((other, i) => load(net, `other${i}`, other, other.at));
+      return net.respond(connect(net, 'probe', { ten, trim }, ground, { coupling, limit }, node ?? undefined));
     });
-    const wave = terminal ? `${terminal} ${JSON.stringify(generator)}` : 'open';
-    return once(driven, `${wave} ${front} ${invert}`, () => {
-      const signal = drive(responses, terminal ? { generator: TERMINALS[terminal](generator) } : { 'probe.pickup': HUM.pickup });
+    const controls = { generator: bench.generator, pressed };
+    return once(driven, JSON.stringify([setup, circuit?.uses && controls[circuit.uses], invert]), () => {
+      const signal = drive(responses, {
+        ...circuit?.waves(controls),
+        ...(node === null ? { 'probe.pickup': HUM.pickup } : {}),
+        ...(ground === 'floating' ? { 'probe.float': HUM.float } : {}),
+      });
       return invert ? inverted(signal) : signal;
     });
-  };
-  return [input('output', fronts[0]!), input('sync', fronts[1]!), input(null, fronts[2]!), input(null, fronts[3]!), input(null, { coupling: 'DC', limit: false, invert: false })];
+  });
 }

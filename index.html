@@ -36,11 +36,11 @@
       <section class="card" id="challenge" aria-label="Try it">
         <h2>Try it</h2>
         <ol>
-          <li>Press Default Setup, then Auto Scale.</li>
-          <li>Set the channel menus to 10x probes. Compare the readouts with the generator.</li>
-          <li>Add an offset. Compare DC and AC coupling.</li>
-          <li>Trigger on CH2. Try each slope.</li>
-          <li>Turn Level above the signal. Compare Auto and Normal.</li>
+          <li>Put tip 2 on RC out and clip 2 on GND. Press the 2 key.</li>
+          <li>Put tip 1 on the 1 kHz terminal. Turn its yellow screw until the corners are square.</li>
+          <li>Open the Digital board. Compare a long lead and a spring on Clock.</li>
+          <li>Probe Button. Set a falling trigger at 1.5 V. Press Single, then the red button.</li>
+          <li>Touch a live point with a clip.</li>
         </ol>
       </section>
 
@@ -50,15 +50,14 @@
         <div id="gen-settings"></div>
       </section>
 
-      <section id="mat" aria-label="Connections">
-        <h2>Connections</h2>
-        <dl>
-          <dt>CH1</dt><dd>Generator Output</dd>
-          <dt>CH2</dt><dd>Generator Sync</dd>
-          <dt>CH3, CH4, EXT</dt><dd>Nothing</dd>
-        </dl>
-        <p>Every input has a 10x probe. Boards and movable probes arrive in step 5.</p>
+      <section id="mat" aria-label="Bench">
+        <div id="tags"></div>
+        <div id="tabs" role="group" aria-label="Board"></div>
       </section>
+      <svg id="bench" role="group" aria-label="Probes and test points"><g id="layer-board"></g><g id="layer-points"></g><g id="layer-probes"></g></svg>
+      <div id="fault" role="alert" hidden><p></p><button type="button">Reset board</button></div>
+      <div id="tp-menu" role="menu" hidden></div>
+      <div id="probe-panel" role="dialog" hidden></div>
     </div>
   </main>
 

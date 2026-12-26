@@ -1,0 +1,353 @@
+import { groundPoint } from '../bench/bench';
+import type { Bench } from '../bench/bench';
+import { BOARDS, BOARD_NAMES, TERMINALS, pointAt } from '../bench/boards';
+import type { BoardName, Point } from '../bench/boards';
+import { clamp } from '../number';
+import { ART, BUTTON, PCB } from './art';
+import { $, el, refresh, toast, watch } from './dom';
+import { LAYOUTS } from './layout';
+import type { LayoutName } from './layout';
+import { COLORS } from './screen';
+import { PROBE_NAMES, buildTags, columnX } from './tags';
+
+type Part = 'tip' | 'clip';
+interface Spot { x: number; y: number }
+
+const SVG = 'http://www.w3.org/2000/svg';
+function svg<K extends keyof SVGElementTagNameMap>(tag: K, props: Record<string, string | number> = {}, inside = ''): SVGElementTagNameMap[K] {
+  const made = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(props)) made.setAttribute(name, String(value));
+  made.innerHTML = inside;
+  return made;
+}
+
+/** From the point of a tip to the start of its cable. A clip is less than a quarter as long. */
+const LENGTH = 94;
+/** How close a tip or a clip must come to a point to snap to it. */
+const REACH = 24;
+const CLIP = '<rect class="hit" x="-10" y="-6" width="20" height="32" rx="6"/><path class="metal" d="M-.5 0L-4 8.500h3.500zM.5 0L4 8.500h-3.500z"/><path class="body" d="M-4 8h8l-1.200 12h-5.600z"/><rect class="band" x="-3.500" y="12.500" width="7" height="2.500"/>';
+const TIP = '<rect class="hit" x="-11" y="-5" width="22" height="100" rx="8"/><path class="metal" d="M0 0l-1.200 3v6h2.400v-6z"/><path class="sleeve" d="M-1.800 8h3.600l2.200 21h-8z"/><path class="body" d="M-3 80h6l-1 14h-4z"/><path class="body" d="M-4 32.500h8l1 10-.7 38a1.500 1.500 0 0 1-1.500 1.500h-5.600a1.500 1.500 0 0 1-1.500-1.500l-.7-38z"/><rect class="body" x="-7" y="29" width="14" height="4" rx="1.500"/><rect class="band" x="-4.300" y="34.500" width="8.600" height="3"/><rect class="slot" x="-2" y="44.500" width="4" height="11" rx="1"/><rect class="slide" x="-1.500" y="45.500" width="3" height="4" rx=".500"/><rect class="band" x="-4.300" y="72" width="8.600" height="5"/>';
+
+export interface BenchView {
+  /** Move everything to its place in a layout. */
+  arrange: (layout: LayoutName) => void;
+  /** Put loose tips and clips back at rest. */
+  settle: () => void;
+}
+
+/** Draw the board and the probes, and let hands move them. */
+export function buildBench(bench: Bench, changed: () => void): BenchView {
+  let layout: LayoutName = 'tall';
+  /** Where loose parts lie. Null leaves a tip at rest and a clip hanging beside its tip. */
+  let loose: Record<Part, Spot | null>[] = [];
+  const settle = () => { loose = bench.probes.map(() => ({ tip: null, clip: null })); };
+  settle();
+
+  /** Tell the scope and the page about a change on the bench. */
+  const update = () => { changed(); refresh(); };
+
+  // -------------------------------------------------------------- Points
+
+  const points = (): readonly Point[] => [...BOARDS[bench.board], ...TERMINALS];
+  /** Where a tip or a clip can go. The small pads are for ground springs only. */
+  const targets = () => points().filter(({ pad }) => !pad);
+  function spotOf({ place, at: [x, y] }: Point): Spot {
+    if (place === 'Scope') return { x, y };
+    const { pcb, generator } = LAYOUTS[layout];
+    if (place === 'Generator') return { x: generator[x]![0], y: generator[x]![1] };
+    return { x: pcb[0] + x, y: pcb[1] + y };
+  }
+
+  /** Light up one point, or none. */
+  function light(point: Point | null): void {
+    document.querySelectorAll('.point.near').forEach((each) => each.classList.remove('near'));
+    if (point) document.getElementById(`tp-${point.id}`)?.classList.add('near');
+  }
+
+  // -------------------------------------------------------------- Board
+
+  let drawn = '';
+  function drawBoard(): void {
+    const now = JSON.stringify([bench.board, bench.shorted, layout]);
+    if (now === drawn) return;
+    drawn = now;
+    const [x, y] = LAYOUTS[layout].pcb;
+    const board = svg('g', { transform: `translate(${x} ${y})` }, `<rect class="pcb" width="${PCB.w}" height="${PCB.h}" rx="7"/>${ART[bench.board]}`);
+    if (bench.board === 'Digital') board.append(pushButton());
+    $('layer-board').replaceChildren(board);
+    $('layer-points').replaceChildren(...points().map((point) => {
+      const { x: cx, y: cy } = spotOf(point);
+      const { id, name, node, pad, place } = point;
+      const type = `point${node === 'gnd' ? ' ground' : ''}${place === bench.board ? '' : ' off-board'}`;
+      return svg('g', { class: type, id: `tp-${id}`, transform: `translate(${cx} ${cy})` }, pad ? '<circle r="5"/><circle r="1.800"/>' : `<circle r="10"/><circle r="4"/><text y="24">${name}</text>`);
+    }));
+    const fault = $('fault');
+    Object.assign(fault.style, { left: `${x}px`, top: `${y}px` });
+    if (bench.shorted) fault.querySelector('p')!.textContent = `A ground clip touched ${pointAt(bench.shorted).name}. The scope ties every ground clip to earth, so the clip shorted this point. The board shut down.`;
+    fault.hidden = !bench.shorted;
+  }
+
+  function pushButton(): SVGElement {
+    const made = svg('g', { class: 'push', role: 'button', tabindex: 0, 'aria-label': 'Push button on the board' }, `<rect class="part" x="${BUTTON.x - 20}" y="${BUTTON.y - 20}" width="40" height="40" rx="4"/><circle class="cap" cx="${BUTTON.x}" cy="${BUTTON.y}" r="13"/>`);
+    const push = () => { bench.presses++; update(); };
+    made.addEventListener('pointerdown', (event) => { if (event.button === 0) push(); });
+    made.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      if (!event.repeat) push();
+      event.preventDefault();
+    });
+    return made;
+  }
+
+  $('fault').querySelector('button')!.addEventListener('click', () => {
+    bench.probes.forEach((probe) => { if (probe.clip !== null && pointAt(probe.clip).node !== 'gnd') probe.clip = null; });
+    bench.shorted = null;
+    update();
+  });
+
+  function chooseBoard(name: BoardName): void {
+    if (name === bench.board) return;
+    // Probes on the old board go back to rest. Probes on the scope and the generator stay.
+    const stays = (id: string | null) => id !== null && TERMINALS.some((each) => each.id === id);
+    for (const probe of bench.probes) for (const part of ['tip', 'clip'] as const) if (!stays(probe[part])) probe[part] = null;
+    settle();
+    Object.assign(bench, { board: name, shorted: null });
+    close();
+    update();
+  }
+  for (const name of BOARD_NAMES) {
+    const tab = el('button', { type: 'button', textContent: name, onclick: () => chooseBoard(name) });
+    watch(() => { tab.ariaPressed = String(bench.board === name); });
+    $('tabs').append(tab);
+  }
+
+  // -------------------------------------------------------------- Probes
+
+  const home = (i: number): Spot => ({ x: columnX(i) - 16, y: 594 });
+  function tipSpot(i: number): Spot {
+    const { tip } = bench.probes[i]!;
+    return tip === null ? loose[i]!.tip ?? home(i) : spotOf(pointAt(tip));
+  }
+  function clipSpot(i: number): Spot {
+    const id = groundPoint(bench.probes[i]!);
+    if (id !== null) return spotOf(pointAt(id));
+    const lying = loose[i]!.clip;
+    if (lying) return lying;
+    const tip = tipSpot(i);
+    // Beside the board, probes lean far over. The clip then hangs below the probe to stay in view.
+    const [x, y] = LAYOUTS[layout].pcb;
+    const [dx, dy] = layout === 'wide' && tip.y > y && tip.x < x + PCB.w ? [42, 14] : [32, -10];
+    return { x: clamp(tip.x + dx, 10, LAYOUTS[layout].w - 10), y: tip.y + dy };
+  }
+
+  /** Put a tip or a clip on a point, or lay it down. */
+  function attach(i: number, part: Part, point: Point | null, spot: Spot | null = null): void {
+    const probe = bench.probes[i]!;
+    // The clip hangs from its probe, so it comes along.
+    if (part === 'tip') loose[i]!.clip = null;
+    loose[i]![part] = point ? null : spot;
+    if (part === 'clip' && point && point.node !== 'gnd') {
+      if (point.place !== bench.board) {
+        probe.clip = null;
+        toast('This output cannot take a ground clip');
+        return;
+      }
+      bench.shorted ??= point.id;
+    }
+    probe[part] = point?.id ?? null;
+  }
+
+  const hands = bench.probes.map((_, i) => {
+    const group = svg('g', { style: `--ring:${COLORS[i]}` });
+    const cables = [svg('path', { class: 'cable' }), svg('path', { class: 'cable stripe' })];
+    const edge = svg('path', { class: 'lead-edge' });
+    const lead = svg('path', { class: 'lead' });
+    const clip = svg('g', { class: 'grab', tabindex: 0, role: 'button', 'aria-haspopup': 'menu' }, CLIP);
+    const tip = svg('g', { class: 'grab', tabindex: 0, role: 'button', 'aria-haspopup': 'menu' }, TIP);
+    group.append(...cables, edge, lead, clip, tip);
+    $('layer-probes').append(group);
+    dragging(tip, i, 'tip');
+    dragging(clip, i, 'clip');
+    return { group, cables, edge, lead, clip, tip };
+  });
+
+  const turned = (x: number, y: number) => (Math.atan2(y, x) * 180) / Math.PI - 90;
+  function drawProbes(): void {
+    bench.probes.forEach((probe, i) => {
+      const { cables, edge, lead, clip, tip } = hands[i]!;
+      const plug = { x: columnX(i), y: 497 };
+      const p = tipSpot(i);
+      const c = clipSpot(i);
+      // Keep the body within 65 degrees of vertical, above a board point and below a scope terminal.
+      const fall = plug.y - p.y;
+      const side = fall > -40 && fall < 0 ? -1 : Math.sign(fall) || -1;
+      const lean = clamp(Math.atan2(plug.x - p.x, Math.abs(fall) + 30), -1.13, 1.13);
+      const [dx, dy] = [Math.sin(lean), side * Math.cos(lean)];
+      tip.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${turned(dx, dy)})`);
+      tip.querySelector('.slide')!.setAttribute('y', probe.ten ? '50.5' : '45.5');
+      const tail = { x: p.x + dx * LENGTH, y: p.y + dy * LENGTH };
+      const bend = Math.min(60, Math.hypot(tail.x - plug.x, tail.y - plug.y) * 0.45);
+      const path = `M${plug.x} ${plug.y}C${plug.x} ${plug.y + bend} ${tail.x + dx * bend} ${tail.y + dy * bend} ${tail.x} ${tail.y}`;
+      for (const cable of cables) cable.setAttribute('d', path);
+
+      const root = { x: p.x + dx * 33, y: p.y + dy * 33 };
+      const length = Math.hypot(root.x - c.x, root.y - c.y);
+      let [cx, cy] = [0.6, -0.8];
+      if (length >= 12) {
+        [cx, cy] = [(root.x - c.x) / length, Math.min((root.y - c.y) / length, -0.5)];
+        const size = Math.hypot(cx, cy);
+        [cx, cy] = [cx / size, cy / size];
+      }
+      clip.setAttribute('transform', `translate(${c.x} ${c.y}) rotate(${turned(cx, cy)})`);
+      const end = { x: c.x + cx * 20, y: c.y + cy * 20 };
+      let ground = `M${root.x} ${root.y}Q${(root.x + end.x) / 2} ${(root.y + end.y) / 2 + 10 + length * 0.12} ${end.x} ${end.y}`;
+      if (probe.spring) {
+        // A stiff wire beside the tip. Its point rests on the pad, or hangs free.
+        const foot = groundPoint(probe) ? c : { x: p.x + dx * 6 + dy * 13, y: p.y + dy * 6 - dx * 13 };
+        ground = `M${root.x} ${root.y}L${foot.x + dx * 20} ${foot.y + dy * 20}L${foot.x} ${foot.y}`;
+      }
+      clip.style.display = probe.spring ? 'none' : '';
+      lead.setAttribute('class', probe.spring ? 'lead spring' : 'lead');
+      for (const line of [edge, lead]) line.setAttribute('d', ground);
+      const say = (id: string | null) => (id === null ? 'not connected' : title(pointAt(id)));
+      tip.setAttribute('aria-label', `${PROBE_NAMES[i]} tip, ${say(probe.tip)}`);
+      clip.setAttribute('aria-label', `${PROBE_NAMES[i]} ground clip, ${say(probe.clip)}`);
+    });
+  }
+
+  function dragging(handle: SVGGElement, i: number, part: Part): void {
+    let grip: { dx: number; dy: number; start: Spot; moved: boolean } | null = null;
+    let near: Point | null = null;
+    const onStage = (event: PointerEvent): Spot => {
+      const box = $('stage').getBoundingClientRect();
+      const scale = box.width / LAYOUTS[layout].w;
+      return { x: (event.clientX - box.left) / scale, y: (event.clientY - box.top) / scale };
+    };
+    handle.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      const start = onStage(event);
+      const spot = part === 'tip' ? tipSpot(i) : clipSpot(i);
+      grip = { dx: spot.x - start.x, dy: spot.y - start.y, start, moved: false };
+      // Raise the probe before capturing, because moving an element releases its capture.
+      const layer = $('layer-probes');
+      if (layer.lastChild !== handle.parentNode) layer.append(handle.parentNode!);
+      handle.setPointerCapture(event.pointerId);
+    });
+    handle.addEventListener('pointermove', (event) => {
+      if (!grip) return;
+      if (!event.buttons) { drop(); return; }
+      const spot = onStage(event);
+      if (!grip.moved && Math.hypot(spot.x - grip.start.x, spot.y - grip.start.y) < 4) return;
+      grip.moved = true;
+      const { w, h } = LAYOUTS[layout];
+      const at = { x: clamp(spot.x + grip.dx, 4, w - 4), y: clamp(spot.y + grip.dy, 4, h - 6) };
+      const [close] = targets().map((point) => {
+        const { x, y } = spotOf(point);
+        return { point, gap: Math.hypot(x - at.x, y - at.y) };
+      }).sort((a, b) => a.gap - b.gap);
+      near = close && close.gap < REACH ? close.point : null;
+      light(near);
+      const before = bench.probes[i]![part];
+      // A tip reads each point it passes. A clip connects only when let go, so it can pass live points.
+      if (part === 'tip') attach(i, part, near, at);
+      else attach(i, part, null, near ? spotOf(near) : at);
+      if (bench.probes[i]![part] !== before) update(); else drawProbes();
+    });
+    const drop = () => {
+      if (!grip) return;
+      const { moved } = grip;
+      const target = near;
+      grip = near = null;
+      light(null);
+      // The probe was raised for the drag. Put it back, so Tab still goes from probe 1 to EXT.
+      const focused = document.activeElement === handle;
+      $('layer-probes').append(...hands.map(({ group }) => group));
+      if (focused) handle.focus({ preventScroll: true });
+      if (!moved) { openPoints(i, part); return; }
+      const spot = loose[i]![part];
+      const rest = part === 'tip' ? home(i) : { x: home(i).x + 32, y: home(i).y - 10 };
+      if (target) attach(i, part, target);
+      else if (spot && Math.hypot(spot.x - rest.x, spot.y - rest.y) < 40) attach(i, part, null);
+      update();
+    };
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) handle.addEventListener(type, drop);
+    handle.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      openPoints(i, part);
+      event.preventDefault();
+    });
+  }
+
+  // -------------------------------------------------------------- List of points
+
+  /** Names for lists. Points with the same name get a number. */
+  function title(point: Point): string {
+    if (point.place === 'Scope' || point.place === 'Generator') return `${point.place} ${point.name}`;
+    const twins = BOARDS[point.place].filter(({ pad, name }) => !pad && name === point.name);
+    return `${point.name}${twins.length > 1 ? ` ${twins.indexOf(point) + 1}` : ''}`;
+  }
+
+  /** List the points for one tip or clip. The list keeps clear of the board, and the focused point lights up. */
+  const list = $('tp-menu');
+  const close = () => { if (!list.hidden) { list.hidden = true; light(null); } };
+  function openPoints(i: number, part: Part): void {
+    $('probe-panel').hidden = true;
+    const back = () => { close(); hands[i]![part].focus(); };
+    const add = (name: string, point: Point | null) => {
+      const item = el('button', { type: 'button', role: 'menuitem', textContent: name });
+      item.addEventListener('click', () => { attach(i, part, point); back(); update(); });
+      item.addEventListener('focus', () => light(point));
+      item.addEventListener('pointerenter', () => light(point));
+      if (point && point.id === bench.probes[i]![part]) { item.classList.add('on'); item.ariaCurrent = 'true'; }
+      return item;
+    };
+    const grounds = targets().filter(({ node }) => node === 'gnd');
+    const signals = targets().filter(({ node }) => node !== 'gnd');
+    const items = [add('Disconnect', null), ...(part === 'tip' ? [...signals, ...grounds] : [...grounds, ...signals]).map((point) => add(title(point), point))];
+    list.replaceChildren(...items);
+    list.ariaLabel = `Points for ${PROBE_NAMES[i]} ${part === 'tip' ? 'tip' : 'ground clip'}`;
+    list.hidden = false;
+    const [left, bottom] = layout === 'wide' ? [580, 644] : [LAYOUTS.tall.pcb[0] - 8 - list.offsetWidth, 692];
+    Object.assign(list.style, { left: `${left}px`, top: `${bottom - list.offsetHeight}px` });
+    (items.find((item) => item.classList.contains('on')) ?? items[1])?.focus();
+    list.onkeydown = (event) => {
+      if (event.key === 'Escape') back();
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (!step) return;
+      items[(items.findIndex((item) => item === document.activeElement) + step + items.length) % items.length]!.focus();
+      event.preventDefault();
+    };
+    list.onpointerleave = () => light(null);
+  }
+  // Tab leaves the list. A click can report no new focus, so it must not count.
+  list.addEventListener('focusout', ({ relatedTarget }) => { if (relatedTarget instanceof Node && !list.contains(relatedTarget)) close(); });
+  document.addEventListener('pointerdown', ({ target }) => {
+    if (!list.contains(target as Node)) close();
+    if (!$('probe-panel').contains(target as Node)) $('probe-panel').hidden = true;
+  });
+
+  buildTags(bench, {
+    changed,
+    setSpring: (i, spring) => {
+      Object.assign(bench.probes[i]!, { spring, clip: null });
+      loose[i]!.clip = null;
+      update();
+    },
+    height: () => LAYOUTS[layout].h,
+    closeList: close,
+  });
+  watch(() => { drawBoard(); drawProbes(); });
+
+  return {
+    arrange: (name) => {
+      if (name === layout) return;
+      layout = name;
+      settle();
+      close();
+      $('probe-panel').hidden = true;
+      drawBoard();
+      drawProbes();
+    },
+    settle,
+  };
+}

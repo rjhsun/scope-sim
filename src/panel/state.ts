@@ -1,3 +1,4 @@
+import type { Bench } from '../bench/bench';
 import type { Mode } from '../scope/scope';
 import type { Settings } from '../scope/settings';
 
@@ -14,10 +15,12 @@ export interface Setup {
   menu: Menu;
   /** Which scale knobs take fine steps. */
   fine: { time: boolean; channels: boolean[] };
+  /** Only Reset Bench changes the bench. */
+  bench?: Bench;
 }
 
 /** What the panel shows. The scope gets only the settings. */
-export interface PanelState extends Setup {
+export interface PanelState extends Omit<Setup, 'bench'> {
   levelShown: boolean;
 }
 

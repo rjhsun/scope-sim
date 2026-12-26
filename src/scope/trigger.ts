@@ -16,6 +16,8 @@ interface Grid {
 const SINE_POINTS = 32;
 /** Where to look at a decay, in time constants. */
 const DECAY = [0.3, 0.7, 1.2, 2, 3, 5, 8];
+/** A decay below this many volts no longer matters. */
+const GONE = 1e-6;
 const origin: Instant = { whole: 0, part: 0 };
 
 const known = new WeakMap<Signal, Grid[]>();
@@ -33,11 +35,13 @@ function gridsOf(signal: Signal): Grid[] {
       const offsets = [0];
       poles.forEach(({ re, im }, m) => {
         const k = i * poles.length + m;
-        if (Math.abs(startRe[k]!) + Math.abs(startIm[k]!) < 1e-9) return;
-        if (im === 0) offsets.push(...DECAY.map((x) => x / -re));
+        // How many time constants pass before it is gone.
+        const life = Math.log((Math.abs(startRe[k]!) + Math.abs(startIm[k]!)) / GONE);
+        if (!(life > 0)) return;
+        if (im === 0) offsets.push(...DECAY.filter((x) => x < life).map((x) => x / -re));
         else {
           const step = (2 * Math.PI) / Math.abs(im) / 10;
-          for (let n = 1; n <= 80 && n * step * -re < 7; n++) offsets.push(n * step);
+          for (let n = 1; n <= 80 && n * step * -re < Math.min(7, life); n++) offsets.push(n * step);
         }
       });
       at.push(...offsets.filter((x) => x < length).map((x) => begin + x));

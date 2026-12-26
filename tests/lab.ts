@@ -1,3 +1,6 @@
+import { startBench } from '../src/bench/bench';
+import type { Bench } from '../src/bench/bench';
+import type { Generator } from '../src/bench/generator';
 import { through } from '../src/circuit/signal';
 import type { Signal } from '../src/circuit/signal';
 import type { Trace } from '../src/scope/record';
@@ -11,6 +14,13 @@ import type { Wave } from '../src/signals/wave';
 
 export const plain = (wave: Wave): Signal => through(wave, { direct: 1, modes: [] });
 const nothing = plain(steady(0));
+
+/** CH1 on the generator output and CH2 on its sync output, both through good probes. */
+export function wired(generator: Generator): Bench {
+  const bench = startBench();
+  bench.probes.forEach((probe, i) => Object.assign(probe, { trim: 0, tip: ['gen-out', 'gen-sync'][i] ?? null, clip: i < 2 ? 'gen-gnd' : null }));
+  return { ...bench, generator };
+}
 
 /** A scope with one signal on CH1, and a clock that ticks like a screen. */
 export class Lab {

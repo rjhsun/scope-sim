@@ -1,9 +1,12 @@
 import './style.css';
 import './instrument.css';
-import type { Generator } from './bench/generator';
+import { startBench } from './bench/bench';
+import type { Bench } from './bench/bench';
+import { buildBench } from './panel/bench';
 import { $, refresh, toast, watch } from './panel/dom';
 import { buildGenerator } from './panel/generator';
 import { setKnobScale } from './panel/knob';
+import { LAYOUTS } from './panel/layout';
 import { setLevel } from './panel/level';
 import { buildMenus } from './panel/menus';
 import { buildPanel } from './panel/panel';
@@ -17,12 +20,16 @@ import { defaults } from './scope/settings';
 import type { Settings } from './scope/settings';
 import type { Request } from './scope/worker';
 
-const generator: Generator = { shape: 'sine', freq: 1000, ampl: 2, offset: 0, duty: 0.2 };
-const state: PanelState = { settings: defaults(), mode: 'run', selected: 0, menu: 0, fine: coarse(), levelShown: false };
+/** The first look at the screen shows a steady sine. Every probe starts at 10x. */
+function startSettings(): Settings {
+  const settings = defaults();
+  settings.channels.forEach((channel, i) => Object.assign(channel, { scale: i ? 0.1 : 0.05, ratio: 10 }));
+  settings.trigger.ext = 10;
+  return settings;
+}
 
-// The first look at the screen shows a steady sine. Every input has a 10x probe.
-[0.05, 0.2, 0.1, 0.1].forEach((scale, i) => Object.assign(state.settings.channels[i]!, { scale, ratio: 10 }));
-state.settings.trigger.ext = 10;
+const bench = startBench();
+const state: PanelState = { settings: startSettings(), mode: 'run', selected: 0, menu: 0, fine: coarse(), levelShown: false };
 
 // ---------------------------------------------------------------- Scope worker
 
@@ -55,7 +62,7 @@ worker.addEventListener('error', () => { $('failure').hidden = false; });
 function ask(): void {
   if (waiting) return;
   waiting = true;
-  const request: Request = { commands, ...(dirty ? { change: { settings: state.settings, generator } } : {}) };
+  const request: Request = { commands, ...(dirty ? { change: { settings: state.settings, bench } } : {}) };
   worker.postMessage(request);
   commands = [];
   dirty = false;
@@ -65,8 +72,9 @@ function ask(): void {
 
 const openMenu = buildMenus(state, changed);
 
-const offerUndo = buildUndo(state, (saved) => {
+const offerUndo = buildUndo(state, bench, ({ bench: before, ...saved }) => {
   Object.assign(state, saved);
+  if (before) setBench(before);
   openMenu(saved.menu);
   commands.push('restore');
   changed();
@@ -100,9 +108,27 @@ function defaultSetup(): void {
   offerUndo('Default Setup', saved);
 }
 
+const benchView = buildBench(bench, changed);
+const coarseGenerator = buildGenerator(bench.generator, changed);
+/** Presses only count up, or an undo would press the button again. */
+function setBench({ generator, board, probes, shorted }: Bench): void {
+  Object.assign(bench.generator, generator);
+  Object.assign(bench, { board, probes, shorted });
+  coarseGenerator();
+  benchView.settle();
+}
+function resetBench(): void {
+  const saved: Setup = { ...snapshot(state), bench: structuredClone(bench) };
+  setBench(startBench());
+  Object.assign(state, { settings: startSettings(), mode: 'run', selected: 0, fine: coarse() });
+  openMenu(0);
+  commands.push('reset');
+  changed();
+  offerUndo('Reset Bench', saved);
+}
+
 // ---------------------------------------------------------------- Page
 
-const LAYOUTS = { tall: { w: 1008, h: 748 }, wide: { w: 1264, h: 648 } };
 let scale = 1;
 
 /** Use the layout that gives larger controls. Prefer the tall one when they are close. */
@@ -117,6 +143,9 @@ function fit(): void {
   scale = scaleFor(LAYOUTS[name], box.width, box.height);
   setKnobScale(scale);
   $('stage').className = name;
+  $('bench').setAttribute('viewBox', `0 0 ${w} ${h}`);
+  Object.assign($('bench').style, { width: `${w}px`, height: `${h}px` });
+  benchView.arrange(name);
   Object.assign($('stage').style, {
     width: `${w}px`, height: `${h}px`,
     transform: `translate(${(box.width - w * scale) / 2}px, ${(box.height - h * scale) / 2}px) scale(${scale})`,
@@ -136,8 +165,7 @@ function switchTheme(): void {
   try { localStorage.setItem(THEME, root.dataset.theme); } catch { /* Storage can be off. */ }
 }
 
-buildPanel(state, { changed, press, open: openMenu, autoScale, defaultSetup, theme: switchTheme });
-buildGenerator(generator, changed);
+buildPanel(state, { changed, press, open: openMenu, autoScale, defaultSetup, resetBench, theme: switchTheme });
 watch(() => { stale = true; });
 new ResizeObserver(fit).observe($('fit'));
 fit();

@@ -75,7 +75,7 @@ Force works only while the scope runs. Run and Single both clear it. Line has no
 
 Auto Scale, Default Setup and Reset Bench offer Undo for 8 seconds. Undo restores the scope settings and the picture of a stopped scope. Only Reset Bench also restores the bench. Withdraw the offer after the next change that Undo would discard. Reset Bench returns both the bench and the scope to the starting setup. Auto Scale leaves the coupling alone, because choosing AC is part of measuring ripple.
 
-Auto Scale turns on each channel that carries more than 10 mV peak to peak at the input. It keeps 0 V on the screen and shows two to five cycles. Small ripple on a high voltage then stays too small to trigger until the coupling is AC.
+Auto Scale turns on each channel that carries more than 10 mV peak to peak at the input. It keeps 0 V on the screen and shows two to five cycles. Small ripple on a high voltage, such as on the 5 V rail or the rectifier, then stays too small to trigger until the coupling is AC.
 
 A menu with more than six settings uses its last softkey for the next page. A softkey list stays open until a choice, Escape or a press elsewhere. A cursor that is off the screen returns to the nearest edge when its softkey is pressed.
 
@@ -126,6 +126,10 @@ The keyboard path is a menu on each tip and clip that lists the test points and 
 
 The scope panel has a 1 kHz square wave terminal and a ground terminal for compensation.
 
+A tip reads every point that it passes during a drag. A clip connects only when let go, so it can cross live points safely. Outputs of the scope and the generator refuse a ground clip.
+
+A new board sends its probes back to rest. Probes on the scope and generator terminals stay.
+
 ### Function generator
 
 - Sine, square, triangle and pulse
@@ -157,7 +161,7 @@ Sync gives the EXT input a purpose, such as a stable trigger for a noisy signal.
 | Use the long ground lead on a fast edge | Ringing near 100 MHz. The short spring removes most of it |
 | Clip a ground lead to a live node | The node shorts to earth. The board shuts down and explains why. Press Reset to continue |
 
-All channel grounds join inside the scope and connect to earth. A single missing clip therefore still gives a trace when another clip or the generator grounds the board, but fast edges ring more.
+All channel grounds join inside the scope and connect to earth. A single missing clip therefore still gives a trace when another clip or the generator grounds the board, but fast edges ring more. A clip on another instrument does not ground a board that has its own supply.
 
 ## Challenges
 
@@ -250,6 +254,12 @@ Further rules:
 | Ground lead, spring | 170 nH, 15 nH |
 | Return through another probe | 2 µH and 100 Ω |
 | Return of a floating board | 50 kΩ with 1 nF, plus 0.4 V of hum |
+| 1 kHz terminal | 2.5 V behind 1 kΩ |
+| Logic outputs | 3.3 V behind 25 Ω. Clock edges take 2 ns |
+| Rare glitch | 40 ns wide, once in 199 cycles of a 1 MHz line |
+| Push button | Bounces for about 1 ms, then stays low for 0.25 s |
+| Rectifier | 12.6 V peak into 2.2 mF with a 0.42 A load |
+| Converter | 12 V to 5 V at 100 kHz, with about 30 MHz of ringing at its switch |
 
 Give each channel its own full probe. Other probes on the same board count only as a load on their test points, so ringing in one ground lead does not reach another channel.
 
@@ -280,7 +290,7 @@ Store the start time and the settings of a record, then compute its samples when
 
 Run acquisition, measurements and FFT in a web worker. Draw the screen on a 2D canvas. Use sin(x)/x interpolation when samples are sparse and minimum to maximum columns when they are dense. Overlay the sweeps captured in each frame so an unstable trigger looks unstable.
 
-Aim for at least 30 frames per second with four channels at 100k points. Reading the signals takes 2 to 104 ms for that many points. The slowest case is a 10 MHz clock on a slow time scale, so speed it up in step 9 if it shows. With one 25 MHz square wave at 100 µs/div, a frame of 4 sweeps takes about 100 ms. The panel stays smooth, because that work runs in the worker.
+Aim for at least 30 frames per second with four channels at 100k points. Reading the signals takes 2 to 104 ms for that many points. The slowest case is a 10 MHz clock on a slow time scale, so speed it up in step 9 if it shows. With one 25 MHz square wave at 100 µs/div, a frame of 4 sweeps takes about 100 ms. The boards stay near 40 ms, with peaks up to 140 ms. The panel stays smooth, because that work runs in the worker.
 
 ## Files
 
@@ -306,7 +316,7 @@ Keep `signals`, `circuit`, `scope` and `challenges` free of page code so unit te
 | 2 | Project setup, signals and circuit models. Done | Results match closed formulas and a brute force integration |
 | 3 | Acquisition, edge trigger, Auto, Normal and Single, screen drawing. Done | A generator sine locks, stops and rescales correctly |
 | 4 | Vertical, horizontal, trigger and channel menus, Auto Scale, Default Setup. Done | Every control in the first six rows of the controls table works, except the pulse width trigger |
-| 5 | Probes, grounding faults and all four boards | Every row of the fault table reproduces |
+| 5 | Probes, grounding faults and all four boards. Done | Every row of the fault table reproduces |
 | 6 | Measurements, cursors, acquisition modes and math | Readings match known signals within the expected resolution |
 | 7 | FFT and pulse width trigger | The hidden tone and the rare glitch can both be found |
 | 8 | Challenges and help | All ten can be solved from the front panel alone |
