@@ -9,7 +9,8 @@
   --key-top: light-dark(#fdfdfd, #59616c);
   --key-low: light-dark(#d3d8dd, #3e454f);
   --key-edge: light-dark(#8d959f, #16191d);
-  --mat: light-dark(#d3dde4, #20282f);
+  --outline: light-dark(#8d959f, #59616c);
+  --equipment: light-dark(#e4e7eb, #262a31);
   --molded: light-dark(#2b3037, #444c57);
 
   --c1: #ffd83d; --c2: #55e070; --c3: #55aeff; --c4: #ff76ad; --c5: #c5cbd4;
@@ -25,7 +26,6 @@
   position: absolute; left: 11px; top: 9px; width: 524px; height: 363px; border-radius: 9px;
   background: linear-gradient(#1c1f24, #0b0d10 12%); box-shadow: inset 0 2px 5px #000, 0 1px 0 var(--shine);
 }
-.bezel::after { content: ""; position: absolute; inset: 0; border-radius: 9px; background: linear-gradient(155deg, #ffffff14, #fff0 26%); pointer-events: none; }
 #screen { position: absolute; left: 12px; top: 5px; width: 500px; height: 316px; border-radius: 3px; }
 .soft-labels { position: absolute; left: 12px; right: 12px; bottom: 4px; height: 37px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
 .soft-labels button {
@@ -59,8 +59,8 @@
 #help { bottom: 61px; padding: 8px 14px; font-size: 14px; line-height: 22px; }
 #help ul { margin: 0; padding-left: 18px; }
 #confirm { top: 130px; left: 72px; width: 380px; padding: 18px; font-size: 15px; font-weight: 600; text-align: center; }
-.plate { position: absolute; left: 25px; top: 418px; margin: 0; display: flex; align-items: center; font-size: 20px; font-weight: 600; line-height: 1.2; letter-spacing: .24em; white-space: nowrap; }
-.plate small { font-size: 16px; font-weight: 400; letter-spacing: .02em; color: var(--print); margin-left: 12px; padding-left: 17px; border-left: 1px solid var(--print-line); }
+.plate { position: absolute; left: 25px; top: 415px; margin: 0; display: flex; align-items: center; font-size: 24px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.plate small { font-size: 16px; font-weight: 400; letter-spacing: .02em; color: var(--print); margin-left: 12px; }
 
 /* Printed outlines around each section */
 .group { position: absolute; border: 1px solid var(--print-line); border-radius: 6px; }
@@ -87,7 +87,7 @@
 #g-trigger .key { width: 57px; height: 27px; }
 #g-trigger .mode { height: 36px; padding: 2px; display: grid; grid-template-rows: 1fr 1fr; font-size: 12px; line-height: 15px; }
 .mode span { border-radius: 3px; }
-.mode .on { background: #ffdf80; color: #111318; font-weight: 600; box-shadow: 0 0 5px #ffcf4d90; }
+.mode .on { background: #ffdf80; color: #111318; font-weight: 600; }
 
 /* Rubber keys that light up */
 .key {
@@ -96,7 +96,7 @@
 }
 .key:hover { filter: brightness(1.05); }
 .key:active { transform: translateY(1px); box-shadow: inset 0 2px 3px #0005; }
-.key.lit { background: linear-gradient(#ffffffa0, #fff0 60%), var(--lamp, #ffdf80); color: #111318; border-color: #0006; box-shadow: inset 0 1px 0 #fff9, 0 0 9px color-mix(in srgb, var(--lamp, #ffcf4d) 75%, #0000); }
+.key.lit { background: var(--lamp, #ffdf80); color: #111318; border-color: #0006; box-shadow: none; }
 .key.dim { background: linear-gradient(#0000 74%, var(--lamp) 74% 90%, #0000 90%), linear-gradient(var(--key-top), var(--key-low)); padding-bottom: 5px; }
 
 /* Molded knobs. The grip and pointer turn, and the light stays put. */
@@ -122,8 +122,8 @@
 .bnc span { position: absolute; right: 74px; top: 17px; }
 .bnc svg { position: absolute; left: 17px; top: 0; width: 54px; height: 54px; }
 
-/* Bench cards */
-.card { position: absolute; top: 476px; height: 286px; border-radius: 11px; background: var(--inset); border: 1px solid var(--stroke); padding: 9px; font-size: 13px; }
+/* The instructions, generator and bench share one thin outline. A gray fill marks the equipment. */
+.card { position: absolute; top: 476px; height: 286px; border-radius: 3px; border: 1px solid var(--outline); padding: 9px; font-size: 13px; }
 #challenge { left: 0; width: 236px; overflow: auto; user-select: text; -webkit-user-select: text; }
 #challenge-pick { width: 100%; font-weight: 600; padding: 3px 4px; }
 #challenge p { margin: 7px 0; line-height: 1.350; }
@@ -138,7 +138,7 @@
 #challenge .truth { display: grid; grid-template-columns: 82px 1fr; gap: 5px; margin: 2px 0; }
 
 /* Generator, one row per setting */
-#generator { left: 242px; width: 186px; padding: 9px 11px; }
+#generator { left: 242px; width: 186px; padding: 9px 11px; background: var(--equipment); }
 #generator h2 { font-size: 14px; font-weight: 600; line-height: 20px; }
 .waves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 6px 0 8px; }
 .card .waves button { height: 26px; padding: 0; display: grid; place-items: center; }
@@ -154,7 +154,7 @@
 #generator .knob.fine i { box-shadow: 0 0 0 2.500px var(--accent); }
 
 /* The bench is drawn flat, so the instruments stand out. */
-#mat { position: absolute; left: 434px; top: 476px; width: 574px; height: 286px; border-radius: 11px; background: var(--mat); border: 1px solid var(--stroke); }
+#mat { position: absolute; left: 434px; top: 476px; width: 574px; height: 286px; border-radius: 3px; background: var(--equipment); border: 1px solid var(--outline); }
 #tags { position: absolute; left: 0; top: 0; }
 .tag {
   position: absolute; top: 3px; width: 62px; height: 32px; padding: 0 5px 0 3px; border-radius: 6px; display: flex; align-items: center; justify-content: space-between;
@@ -164,8 +164,8 @@
 .tag button { width: 29px; height: 25px; font-weight: 600; border: 1px solid #69727e; border-radius: 4px; background: #454c56; color: #fff; font-size: 12px; padding: 0 2px; }
 .tag .knob::before { inset: -3px; }
 #tabs { position: absolute; left: 5px; top: 5px; width: 56px; display: grid; gap: 4px; }
-#tabs button { height: 29px; border: 1px solid var(--edge); border-radius: 5px; background: var(--page); font-size: 12.500px; padding: 0; }
-#tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--page); font-weight: 600; }
+#tabs button { height: 29px; border: 0; border-radius: 3px; background: none; font-size: 12.500px; padding: 0; }
+#tabs button[aria-pressed="true"] { background: var(--accent); color: var(--page); font-weight: 600; }
 
 /* Boards */
 /* Groups inside a drawing ignore touch-action, so the drawing itself keeps a drag from scrolling the page. */

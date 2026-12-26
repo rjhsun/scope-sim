@@ -225,7 +225,7 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 | |                        |  [1]   [2]   [3]   [4]       [Menu]    |
 | +------------------------+  (o)   (o)   (o)   (o)       [Mode]    |
 |  [k1][k2][k3][k4][k5][k6]                               [Force]   |
-|  SCOPESIM | specs  gnd 1k    ◎     ◎     ◎     ◎     ◎ EXT        |
+|  ScopeSim  specs   gnd 1k    ◎     ◎     ◎     ◎     ◎ EXT        |
 +------------------------------|-----|-----|-----|-----|-----------+
 | Challenge | Generator | [Filter]      probes at rest               |
 |           |           | [Digital]                                 |
@@ -236,6 +236,8 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 ```
 
 This is the tall layout, which fits 1024 by 768 without scrolling. The wide layout keeps the scope as it is. The board moves under the screen with its four buttons in one row above it, the probes hang beside it, and the challenge and generator cards stack on the left. The bench then reads from the generator through the board and the probes to the inputs. It fits 1280 by 675.
+
+The page around the scope stays plain. The instructions, generator and bench each have one thin outline, and a gray fill marks the generator and the bench. Chosen buttons are neutral. Lit keys have no glow, and the screen has no glare. The system font serves everywhere.
 
 Keep the parts of the panel close to their size on a real scope, so nobody is surprised at the bench. The panel stands for 314 mm of width, like a Keysight DSOX1204G. The real sizes come from front photos of that scope and of a Rigol DHO804, to about 1 mm.
 

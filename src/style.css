@@ -1,4 +1,4 @@
-/* The first block matches the color tokens of LTISysCalc. */
+/* The color tokens follow LTISysCalc, except that chosen buttons are neutral. */
 :root {
   color-scheme: light dark;
   --page: light-dark(#fff, #1a1d22);
@@ -6,9 +6,9 @@
   --edge: light-dark(#858c97, #7a8494);
   --ink: light-dark(#111318, #eceff4);
   --muted: light-dark(#515760, #aab3c0);
-  --accent: light-dark(#0047d6, #92b7ff);
+  --accent: light-dark(#23272b, #e2e5e8);
   --focus: light-dark(#0047d6, #fff);
-  --accent-tint: light-dark(#e8efff, #24324f);
+  --accent-tint: light-dark(#e3e6ea, #3b4350);
   --stroke: light-dark(#cfd4db, #3b4350);
   --caution: light-dark(#8a5a00, #f0c05a);
   --good: light-dark(#0b6b3a, #7fdca6);

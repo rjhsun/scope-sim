@@ -327,7 +327,7 @@ test('Reset brings new mystery signals, and Undo brings back the old ones', asyn
 });
 
 test('Theme switches light and dark and stays after a reload', async ({ page }) => {
-  const paint = () => page.evaluate(() => getComputedStyle(document.querySelector('#challenge')!).backgroundColor);
+  const paint = () => page.evaluate(() => getComputedStyle(document.querySelector('#generator')!).backgroundColor);
   const before = await paint();
   await press(key(page, 'Utility'));
   await press(key(page, 'Utility Theme, Light'));
