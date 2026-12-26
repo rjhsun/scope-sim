@@ -25,5 +25,5 @@ export const ART: Record<BoardName, string> = {
   Digital: `${wire('M80 34H150V58M80 28H240V58M80 22H330V58M80 16H420V58M466 58H512V84')}${block(18, 8, 62, 58, 'MCU')}${words(BUTTON.x, BUTTON.y + 33, 'Press')}`,
   Power: `${wire('M60 50H290M338 50H466')}${block(16, 32, 48, 36, 'AC in')}${block(170, 32, 62, 36, 'Switcher')}
     ${inductor(314, 50, '10 µH')}${capacitor(364, 50, '')}${block(450, 32, 38, 36, 'Load')}`,
-  Mystery: `${wire('M127 36V58M222 36V58M317 36V58M412 36V58')}${block(93, 10, 354, 26, 'What comes out?')}`,
+  Mystery: `${wire('M127 36V58M222 36V58M317 36V58M412 36V58')}${block(93, 10, 354, 26, 'Mystery signals')}`,
 };
