@@ -1,14 +1,14 @@
 import { clamp, reading, si, step125 } from '../number';
 import { MEASURES, isPaired } from '../scope/measure';
 import type { MeasureType } from '../scope/measure';
-import { PULSE_LIMITS, SHORTEST_HOLDOFF } from '../scope/settings';
+import { PULSE_LIMITS, SHORTEST_HOLDOFF, detail } from '../scope/settings';
 import { WINDOWS, clampCenter, spanOf, startSpan, turnSpan } from '../scope/spectrum';
 import type { WindowName } from '../scope/spectrum';
 import { cursorAxes, fetchCursor, inHertz, mathUnit, placeCursors } from './cursors';
 import { $, el, key, refresh, toast, watch } from './dom';
 import { knob } from './knob';
 import { limitLevel } from './level';
-import { SOURCES, shownVolts } from './screen';
+import { SCREEN, SOURCES, shownVolts } from './screen';
 import { menuName } from './state';
 import type { Menu, PanelState } from './state';
 
@@ -55,6 +55,8 @@ const then = (choice: Choice, act: () => void): Choice => ({ ...choice, pick: (i
 /** Grow by about 10 percent for each step, in three digits. */
 const grow = (value: number, steps: number, [low, high]: readonly [number, number]): number => clamp(Number((value * 1.1 ** steps).toPrecision(3)), low, high);
 
+/** Marks what Entry can turn, on the panel and on the softkeys. */
+const TURN = '<svg viewBox="0 0 12 12"><path d="M9.6 7.300a4 4 0 1 1-.6-3.600M9.500 .8v3.200H6.300"/></svg>';
 const OFF_ON = ['Off', 'On'];
 const RATIOS = ['1x', '10x'];
 const CHANNELS = SOURCES.slice(0, 4);
@@ -112,7 +114,7 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
     pick: (i) => {
       const before = inHertz(state.settings);
       choice.pick(i);
-      if (touches()) placeCursors(state.settings, state.rate, before !== inHertz(state.settings));
+      if (touches()) placeCursors(detail(state.settings), state.rate, before !== inHertz(state.settings));
     },
   });
 
@@ -137,6 +139,7 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
           field('When', trigger, 'when', ['Shorter', 'Longer']),
           { label: 'Time', text: () => si(trigger.width, 's'), turn: (n: number) => { trigger.width = grow(trigger.width, n, PULSE_LIMITS); } },
         ]),
+        field('Mode', trigger, 'mode', ['Auto', 'Normal']),
         field('Coupling', trigger, 'coupling', ['DC', 'LF reject', 'HF reject']),
         { label: 'Holdoff', text: () => si(trigger.holdoff, 's'), turn: (n) => { trigger.holdoff = grow(trigger.holdoff, n, [SHORTEST_HOLDOFF, 1]); } },
         ...(trigger.source === 4 ? [field('EXT probe', trigger, 'ext', [1, 10], RATIOS)] : []),
@@ -151,15 +154,15 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
       case 'cursors': {
         const cursor = (axis: 'x' | 'y', i: 0 | 1): Dial => ({
           label: `${axis.toUpperCase()}${i + 1}`,
-          text: () => { const { unit, factor } = cursorAxes(settings, state.rate)[axis]; return cursors.on ? reading(cursors[axis][i] * factor, unit) : '---'; },
-          turn: (n) => { if (cursors.on) cursors[axis][i] += n * cursorAxes(settings, state.rate)[axis].step; else toast('Turn Cursors on first'); },
-          focus: () => fetchCursor(settings, state.rate, axis, i),
+          text: () => { const { unit, factor } = cursorAxes(detail(settings), state.rate)[axis]; return cursors.on ? reading(cursors[axis][i] * factor, unit) : '---'; },
+          turn: (n) => { if (cursors.on) cursors[axis][i] += n * cursorAxes(detail(settings), state.rate)[axis].step; else toast('Turn Cursors on first'); },
+          focus: () => fetchCursor(detail(settings), state.rate, axis, i),
           // Entry steps through the four cursors.
           push: () => { active = active === 5 ? 2 : active! + 1; const item = itemsOf()[active]; if (item && 'focus' in item) item.focus?.(); },
         });
         return [
           // A frequency means nothing on a time axis, so such a change moves both pairs.
-          then(field('Cursors', cursors, 'on', [false, true], OFF_ON), () => { if (cursors.on) placeCursors(settings, state.rate, true); }),
+          then(field('Cursors', cursors, 'on', [false, true], OFF_ON), () => { if (cursors.on) placeCursors(detail(settings), state.rate, true); }),
           followed(field('Source', cursors, 'source', [0, 1, 2, 3, 4], [...CHANNELS, 'Math']), () => true),
           cursor('x', 0), cursor('x', 1), cursor('y', 0), cursor('y', 1),
         ];
@@ -239,7 +242,7 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
     }));
     pop.classList.toggle('wide', item.names.length > 10);
     pop.hidden = false;
-    pop.style.left = `${Math.min(12 + index * 83.8, 512 - pop.offsetWidth)}px`;
+    pop.style.left = `${12 + Math.min((index * (SCREEN.w + 3)) / KEYS, SCREEN.w - pop.offsetWidth)}px`;
     if (limit) timer = window.setTimeout(hide, limit);
   };
   /** Let the arrow keys move through the open list. */
@@ -299,23 +302,24 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
   };
 
   const labels = Array.from({ length: KEYS }, (_, i) => {
-    const [name, value] = [el('span'), el('b')];
-    const label = el('button', { type: 'button', tabIndex: -1 }, name, value);
+    const [arrow, name, value] = [el('span', { className: 'turn', innerHTML: TURN }), el('span'), el('b')];
+    const label = el('button', { type: 'button', tabIndex: -1 }, arrow, name, value);
     label.addEventListener('click', () => { press(i); refresh(); });
     const soft = key('', () => press(i));
     $('soft-labels').append(label);
     $('soft-keys').append(soft);
-    return { label, name, value, soft };
+    return { label, arrow, name, value, soft };
   });
   watch(() => {
     const items = keys();
-    labels.forEach(({ label, name, value, soft }, i) => {
+    labels.forEach(({ label, arrow, name, value, soft }, i) => {
       const item = items[i];
       const on = isAction(item) ? item.on?.() : undefined;
       // A softkey without a value shows its name in the larger type.
       const text = item ? textOf(item) : '';
       label.className = item ? (active === i || on ? 'active' : '') : 'none';
       label.disabled = !item;
+      arrow.hidden = !item || isAction(item);
       name.textContent = text && item ? item.label : '';
       value.textContent = text || (item?.label ?? '');
       soft.tabIndex = item ? 0 : -1;
@@ -343,8 +347,9 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
   });
 
   const slow = () => { if (state.menu === 'help') return true; const item = keys()[active ?? 0]; return isChoice(item) || Boolean(item && 'slow' in item && item.slow); };
+  $('g-entry').querySelector('h2')!.append(el('span', { className: 'turn', innerHTML: TURN }));
   $('g-entry').append(knob({
-    name: 'Entry', size: 40, color: 'light-dark(#4b535d, #e3e8ee)', quick: true, list: slow, turn,
+    name: 'Entry', size: 46, color: 'light-dark(#4b535d, #e3e8ee)', quick: true, list: slow, turn,
     push: () => {
       hide();
       const item = active === null ? undefined : keys()[active];

@@ -6,7 +6,7 @@ import { COLORS } from './screen';
 
 export const PROBE_NAMES = ['Probe 1', 'Probe 2', 'Probe 3', 'Probe 4', 'EXT probe'];
 /** Each probe hangs below its input. */
-export const columnX = (i: number): number => (i === 4 ? 955 : 598 + 88 * i);
+export const columnX = (i: number): number => (i === 4 ? 960 : 637 + 80 * i);
 /** How far the compensation screw turns either way. */
 const MOST_TRIM = 0.4;
 /** Where the slot of a screw points, in degrees. The right place differs from probe to probe. */

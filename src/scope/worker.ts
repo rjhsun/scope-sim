@@ -30,6 +30,6 @@ addEventListener('message', ({ data }: MessageEvent<Request>) => {
   if (!scope) return;
   for (const command of commands) scope.press(command);
   const frame = scope.frame(now());
-  const buffers = (frame.traces ?? []).flatMap(({ low, high }) => (high ? [low.buffer, high.buffer] : [low.buffer]));
+  const buffers = [...frame.traces ?? [], ...frame.zoom ?? []].flatMap(({ low, high }) => (high ? [low.buffer, high.buffer] : [low.buffer]));
   postMessage(frame, { transfer: buffers });
 });

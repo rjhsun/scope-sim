@@ -1,3 +1,4 @@
+import { clamp } from '../number';
 import type { FrontEnd } from '../circuit/probe';
 import type { Measure } from './measure';
 import type { WindowName } from './spectrum';
@@ -69,6 +70,8 @@ export interface Settings {
   tdiv: number;
   /** Time from the trigger to the center of the screen. */
   delay: number;
+  /** The part of the screen that Zoom spreads out below it, on its own time scale. */
+  zoom: { on: boolean; tdiv: number; delay: number };
   trigger: Trigger;
   /** Points in a record. */
   memory: number;
@@ -91,6 +94,7 @@ export const defaults = (): Settings => ({
   channels: [0, 1, 2, 3].map((i) => ({ on: i === 0, scale: 1, pos: 0, ratio: 1, coupling: 'DC', limit: false, invert: false })),
   tdiv: 1e-4,
   delay: 0,
+  zoom: { on: false, tdiv: 2e-5, delay: 0 },
   trigger: { type: 'Edge', source: 0, slope: 'Rising', polarity: 'Positive', when: 'Shorter', width: 1e-7, level: 0, mode: 'Auto', coupling: 'DC', holdoff: SHORTEST_HOLDOFF, ext: 1 },
   memory: 1e5,
   acquire: { mode: 'Sample', count: 16 },
@@ -99,6 +103,15 @@ export const defaults = (): Settings => ({
   cursors: { on: false, source: 0, x: [-2.5e-4, 2.5e-4], y: [-2, 2] },
   display: { trace: 80, grid: 50, persist: false },
 });
+
+/** The settings with the time scale that the Horizontal knobs and the cursors work on. Zoom puts it on a part of the screen. */
+export function detail(settings: Settings): Settings {
+  const { zoom, tdiv, delay } = settings;
+  if (!zoom.on) return settings;
+  const inner = Math.min(zoom.tdiv, tdiv);
+  const room = (DIVISIONS.across / 2) * (tdiv - inner);
+  return { ...settings, tdiv: inner, delay: clamp(zoom.delay, delay - room, delay + room) };
+}
 
 /** Math also takes samples of its sources while their traces are off. */
 export const isAcquired = ({ channels, math }: Settings, i: number): boolean => channels[i]!.on || (math.op !== 'Off' && (math.a === i || (math.op !== 'FFT' && math.b === i)));

@@ -26,14 +26,14 @@ ScopeSim is a working title.
 ## Left out
 
 - Logic analyzer and serial decoding
-- Zoom window, roll mode, XY display and fading persistence
+- Roll mode, XY display and fading persistence
 - Save, recall, USB, printing and networking
 - Triggers other than edge and pulse width
 - High resolution and segmented acquisition
 - Typed formulas and user drawn circuits
 - Phone layout
 
-A stopped record can still be rescaled and panned with the normal horizontal knobs. Single shot work depends on that.
+A stopped record can still be rescaled and panned with the normal horizontal knobs, or with Zoom. Single shot work depends on that.
 
 ## The scope
 
@@ -57,10 +57,11 @@ The sample rate falls when the memory cannot fill the screen at full speed. The 
 |---|---|
 | Vertical | Channel buttons 1 to 4, scale knobs, position knobs. Push scale for fine steps. Push position to center |
 | Channel menu | DC or AC coupling, 20 MHz limit, invert, probe ratio 1x or 10x |
-| Horizontal | Scale and position knobs. Push position to return the trigger to center |
-| Run control | Run/Stop, Single, Auto Scale, Default Setup |
-| Trigger | Level knob, Menu, Auto/Normal, Force. Push level for 50 percent |
-| Trigger menu | Edge or pulse width, source, slope or polarity, time limit, coupling, holdoff. EXT has its own 1x or 10x probe ratio |
+| Horizontal | Scale and position knobs, Acquire and Zoom. Push scale for fine steps. Push position to return the trigger to center |
+| Setup | Auto Scale, Default Setup |
+| Run | Run/Stop, Single |
+| Trigger | Level knob, Menu, Force. Push level for 50 percent |
+| Trigger menu | Edge or pulse width, source, slope or polarity, time limit, Auto or Normal mode, coupling, holdoff. EXT has its own 1x or 10x probe ratio |
 | Measure | Up to 4 readouts, added and cleared from softkeys. Delay and phase add a Source 2 |
 | Cursors | Two time and two voltage cursors on a channel or the math trace, with ΔX, 1/ΔX and ΔY. Each difference is the second cursor minus the first |
 | Math | One trace with add, subtract, multiply or FFT, plus scale and position. Sources work while their channels are off |
@@ -69,7 +70,9 @@ The sample rate falls when the memory cannot fill the screen at full speed. The 
 | Utility | Help, Theme and Reset. Help and the question before a reset show on the screen of the scope |
 | Entry | One knob that adjusts the highlighted softkey. Push to accept, to step to the next cursor or to switch the FFT center to fine steps |
 
-One key switches between Auto and Normal, and the active mode is lit. The screen shows the mode in the Trigger readout.
+Print what a push does below the Horizontal knobs and Level. The Vertical knobs work the same way and have no room for a label. A curved arrow marks Entry and every softkey that it can turn.
+
+Zoom shows the whole sweep in the upper part of the screen, with a box around the part that it spreads out below. It starts with the middle fifth. The Horizontal knobs then work on that part, which stays inside the sweep. The main time scale moves only with Zoom off. Cursors belong to the part. Readings do too, and come from the whole sweep when the part holds too little for them. A spectrum shows only in the upper grid. Auto Scale, Default Setup and Reset turn Zoom off.
 
 Force works only while the scope runs. Run and Single both clear it. Line has no trigger level. EXT shows its level as a readout without a line, since its volts do not belong to a channel grid.
 
@@ -219,17 +222,17 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 
 ```text
 +------------------------------------------------------------------+
-| +------------------------+  Horizontal             [Auto]         |
-| |                        |  (scale)   (pos)        [Def.][Run][Sgl]|
-| |                        |  Entry  Tools                          |
-| |                        |  (knob) [Meas][Curs][Math][Acq][Dis][Ut]|
-| |         screen         |  Vertical                    Trigger   |
-| |                        |  (O)   (O)   (O)   (O)       (level)   |
-| |                        |  [1]   [2]   [3]   [4]       [Menu]    |
-| +------------------------+  (o)   (o)   (o)   (o)       [Mode]    |
-|  [k1][k2][k3][k4][k5][k6]                               [Force]   |
-|  ScopeSim  specs gnd o 1k o  ◎     ◎     ◎     ◎     ◎ EXT        |
-+------------------------------|-----|-----|-----|-----|-----------+
+| +---------------------------+ Horizontal          Setup   Run     |
+| |                           | (scale) (pos) [Acq] [Auto]  [R/S]   |
+| |                           |               [Zoom][Def.]  [Sgl]   |
+| |                           | Entry  Tools                        |
+| |          screen           | (knob) [Meas][Curs][Math][Dis][Ut]  |
+| |                           | Vertical                  Trigger   |
+| |                           | (O)   (O)   (O)   (O)     (level)   |
+| +---------------------------+ [1]   [2]   [3]   [4]     [Menu]    |
+|  [k1] [k2] [k3] [k4] [k5] [k6](o)   (o)   (o)   (o)     [Force]   |
+|  ScopeSim  specs gnd o 1k o    ◎     ◎     ◎     ◎     ◎ EXT      |
++--------------------------------|-----|-----|-----|-----|---------+
 | Challenge | Generator | [Filter]      probes at rest               |
 |           |           | [Digital]                                 |
 |           |           | [Power]                                   |
@@ -240,9 +243,9 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 
 This is the tall layout, which fits 1024 by 768 without scrolling. The wide layout keeps the scope as it is. The board moves under the screen with its four buttons in one row above it, the probes hang beside it, and the challenge and generator cards stack on the left. The bench then reads from the generator through the board and the probes to the inputs. It fits 1280 by 675.
 
-Entry sits below Horizontal, beside the keys whose settings it turns. The Vertical and Trigger outlines end level with the frame of the screen, and EXT sits below the center of the trigger controls.
+Entry sits below Horizontal, beside the keys whose settings it turns. The Vertical and Trigger outlines end level with the frame of the screen, and EXT sits below the center of the trigger controls. The two Horizontal knobs stand above those of channels 1 and 2, and the keys beside them share two rows with Setup and Run.
 
-The strip with the name is only as tall as its terminals need, so the screen gets the height. Its divisions are almost square.
+The strip with the name is only as tall as its terminals need, and the controls are only as wide as their marks need, so the screen gets the rest. The grid fills the screen until cursors, math or measurements need the side column. Its divisions are then almost square.
 
 The page around the scope stays plain. The instructions, generator and bench each have one thin outline, and a gray fill marks the generator and the bench. Chosen buttons are neutral. Lit keys have no glow, and the screen has no glare. The system font serves everywhere.
 
@@ -252,16 +255,16 @@ Keep the parts of the panel close to their size on a real scope, so nobody is su
 |---|---|---|
 | BNC jack, plug collar | 11 mm jack | 13 mm collar over each jack |
 | Large and small knobs | 16 to 18 mm, 12 mm | 18 mm, 12 mm |
-| Menu keys | 12 by 7 mm | 19 by 8 mm, so the names fit and a finger can press them |
-| Run/Stop and Single | 18 by 12 mm | 17 by 13 mm |
+| Menu keys | 12 by 7 mm | 18 by 9 mm, so the names fit and a finger can press them |
+| Run/Stop and Single | 18 by 12 mm | 19 by 10 mm |
 | Channel keys | 12 by 7 mm | 13 by 8 mm |
-| Screen width | 158 mm | 156 mm, but taller than a real one for a readable trace |
+| Screen width | 158 mm | 172 mm, and taller than a real one for a readable trace |
 
-Three parts differ on purpose. Each input sits below its own knobs, so the inputs are 27 mm apart instead of 34 mm. The 1 kHz and ground terminals are larger, so a probe is easy to place. Probes and boards are far below their true size, but a probe is still more than twice as long as a large knob is wide so it is easy to see and grab.
+Three parts differ on purpose. Each input sits below its own knobs, so the inputs are 25 mm apart instead of 34 mm. The 1 kHz and ground terminals are larger, so a probe is easy to place. Probes and boards are far below their true size, but a probe is still more than twice as long as a large knob is wide so it is easy to see and grab.
 
 Keep the scope screen dark in both page themes. Help lists only the controls, in three parts with a softkey for each. It covers the lower part of the grid, so the readouts and part of the trace stay in view while a knob is tried. Show a short notice when the controls would shrink below 85 percent.
 
-The top line of the screen holds the scale, coupling, probe ratio, bandwidth limit and invert setting of each channel. The line above the softkeys names the open menu and holds the notices, so they never cover a trace. The trigger state reads Triggered, Auto, Wait or Stop. Cursors are near white, so they never pass for a channel. Label every readout with its channel number, so color is never the only cue. Keep a hidden text version of the screen for screen readers.
+The top line of the screen holds the scale, coupling, probe ratio, bandwidth limit and invert setting of each channel. It also holds the time scale, sample rate and delay, and the state, source and level of the trigger. The line above the softkeys names the open menu and holds the notices, so they never cover a trace. The trigger state reads Triggered, Auto, Wait or Stop. Cursors are near white, so they never pass for a channel. Label every readout with its channel number, so color is never the only cue. Keep a hidden text version of the screen for screen readers.
 
 Use the same channel color for the trace, knobs, button, probe and readouts.
 

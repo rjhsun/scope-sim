@@ -10,7 +10,7 @@ import { readings } from './measure';
 import type { Reading } from './measure';
 import { TAPS, gainsFromPeaks, mathView, readSamples, view } from './record';
 import type { Record, Trace } from './record';
-import { DIVISIONS, isAcquired, sampleRate } from './settings';
+import { DIVISIONS, detail, isAcquired, sampleRate } from './settings';
 import type { Settings } from './settings';
 import { eventIn, extremes, findEdge, findPulse, periodOf } from './trigger';
 import type { Primed } from './trigger';
@@ -32,6 +32,8 @@ export interface Frame {
   rate: number;
   /** Null when the picture has not changed. */
   traces: Trace[] | null;
+  /** The same sweeps on the time scale of Zoom. Null when the picture has not changed or Zoom is off. */
+  zoom: Trace[] | null;
   /** Sweeps drawn on top of each other. */
   sweeps: number;
   /** One for each measurement in the settings. */
@@ -147,14 +149,17 @@ export class Scope {
     const last = this.shown.at(-1);
     const math = last && settings.math.op !== 'Off' ? [last] : [];
     this.takeReadings(last);
+    const tracesOf = (part: Settings) => [
+      ...this.shown.flatMap((record) => part.channels.flatMap((channel, i) => (channel.on && record.inputs[i] ? view(record, i, part, channel) ?? [] : []))),
+      // A spectrum has no time scale to zoom.
+      ...(part !== settings && part.math.op === 'FFT' ? [] : math.flatMap((record) => mathView(record, part) ?? [])),
+    ];
     const frame: Frame = {
       state: this.state(),
       mode: this.mode,
       rate: this.mode === 'stop' && last ? 1 / last.step : sampleRate(settings),
-      traces: this.fresh ? [
-        ...this.shown.flatMap((record) => settings.channels.flatMap((channel, i) => (channel.on && record.inputs[i] ? view(record, i, settings, channel) ?? [] : []))),
-        ...math.flatMap((record) => mathView(record, settings) ?? []),
-      ] : null,
+      traces: this.fresh ? tracesOf(settings) : null,
+      zoom: this.fresh && settings.zoom.on ? tracesOf(detail(settings)) : null,
       sweeps: this.shown.length,
       readings: this.readings,
       mathless: math.some(({ inputs }) => !inputs[settings.math.a] || (settings.math.op !== 'FFT' && !inputs[settings.math.b])),
@@ -170,7 +175,12 @@ export class Scope {
     this.unread ||= this.fresh;
     const due = !this.readAt || this.mode === 'stop' || between(this.readAt, this.now) >= READING_TIME || this.readings.length !== this.settings.measures.length;
     if (!this.unread || !due) return;
-    this.readings = readings(last, this.settings);
+    this.readings = readings(last, detail(this.settings));
+    // The zoomed part can hold too little, such as less than one period. The whole screen then answers.
+    if (this.settings.zoom.on) {
+      const whole = readings(last, this.settings);
+      this.readings = this.readings.map((each, i) => (Number.isFinite(each.value) ? each : whole[i]!));
+    }
     this.readAt = this.now;
     this.unread = false;
   }

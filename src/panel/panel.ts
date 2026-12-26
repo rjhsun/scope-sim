@@ -1,6 +1,6 @@
 import { clamp, si, step125 } from '../number';
 import type { Command } from '../scope/scope';
-import { LIMITS, sampleRate } from '../scope/settings';
+import { LIMITS, detail, sampleRate } from '../scope/settings';
 import { widenSpan } from '../scope/spectrum';
 import { $, el, key, toast, watch } from './dom';
 import { knob } from './knob';
@@ -21,40 +21,73 @@ export interface PanelActions {
 export function buildPanel(state: PanelState, { changed, press, open, autoScale, defaultSetup }: PanelActions): void {
   const settings = () => state.settings;
 
-  // Horizontal
+  // Setup
+  $('g-setup').append(key('Auto Scale', autoScale), key('Default Setup', defaultSetup));
+
+  // Horizontal. The knobs work on the zoomed part while Zoom is on.
+  const menuKey = (name: 'measure' | 'cursors' | 'math' | 'acquire' | 'display' | 'utility') => {
+    const made = key(menuName(name), () => open(name));
+    watch(() => { made.classList.toggle('lit', state.menu === name || (name === 'utility' && (state.menu === 'help' || state.menu === 'reset'))); });
+    return made;
+  };
+  const zoom = key('Zoom', () => {
+    const { zoom, tdiv, delay } = settings();
+    // Start with the middle fifth of the screen.
+    if (!zoom.on) Object.assign(zoom, { tdiv: Math.max(LIMITS.tdiv[0], step125(step125(tdiv, -1), -1)), delay });
+    zoom.on = !zoom.on;
+    toast(zoom.on ? 'Zoom on' : 'Zoom off');
+    changed();
+  });
+  watch(() => { zoom.classList.toggle('lit', settings().zoom.on); zoom.ariaPressed = String(settings().zoom.on); });
+  const moveZoom = (delay: number) => {
+    const { zoom } = settings();
+    zoom.delay = delay;
+    // The part stays inside the screen.
+    zoom.delay = detail(settings()).delay;
+  };
   $('g-horizontal').append(knob({
-    name: 'Time per division', size: 58, marks: 'time', text: () => `${si(settings().tdiv, 's')} per division`, fine: () => state.fine.time,
+    name: 'Time per division', size: 58, marks: 'time', hint: 'Push Fine', text: () => `${si(detail(settings()).tdiv, 's')} per division`, fine: () => state.fine.time,
     turn: (n) => {
-      const { tdiv } = settings();
-      settings().tdiv = clamp(state.fine.time ? tdiv * 0.98 ** n : step125(tdiv, -n), ...LIMITS.tdiv);
-      widenSpan(settings().math, sampleRate(settings()), settings().tdiv);
-      toast(`${si(settings().tdiv, 's')}/div`);
+      const { zoom } = settings();
+      const { tdiv, delay } = detail(settings());
+      const next = clamp(state.fine.time ? tdiv * 0.98 ** n : step125(tdiv, -n), LIMITS.tdiv[0], zoom.on ? settings().tdiv : LIMITS.tdiv[1]);
+      if (zoom.on) {
+        zoom.tdiv = next;
+        moveZoom(delay);
+      } else {
+        settings().tdiv = next;
+        widenSpan(settings().math, sampleRate(settings()), next);
+      }
+      toast(`${zoom.on ? 'Zoom ' : ''}${si(next, 's')}/div`);
       changed();
     },
     push: () => { state.fine.time = !state.fine.time; toast(state.fine.time ? 'Fine time scale' : 'Coarse time scale'); },
   }), knob({
-    name: 'Horizontal position', size: 40, marks: 'side', travel: 2, quick: true, text: () => si(settings().delay, 's'),
-    turn: (n) => { settings().delay -= (n * settings().tdiv) / 20; toast(`Trigger delay ${si(settings().delay, 's')}`); changed(); },
-    push: () => { settings().delay = 0; changed(); },
-  }));
+    name: 'Horizontal position', size: 40, marks: 'side', hint: 'Push Zero', travel: 2, quick: true, text: () => si(detail(settings()).delay, 's'),
+    turn: (n) => {
+      const { tdiv, delay } = detail(settings());
+      const next = delay - (n * tdiv) / 20;
+      if (settings().zoom.on) moveZoom(next); else settings().delay = next;
+      toast(`${settings().zoom.on ? 'Zoom' : 'Trigger'} delay ${si(detail(settings()).delay, 's')}`);
+      changed();
+    },
+    push: () => { if (settings().zoom.on) moveZoom(0); else settings().delay = 0; changed(); },
+  }), el('div', { className: 'stack' }, menuKey('acquire'), zoom));
 
   // Run control
-  const run = key('Run\nStop', () => press(state.mode === 'stop' ? 'run' : 'stop'), { className: 'key large split', ariaLabel: 'Run / Stop' });
-  const single = key('Single', () => press('single'), { className: 'key large' });
+  const run = key('Run/Stop', () => press(state.mode === 'stop' ? 'run' : 'stop'), { ariaLabel: 'Run / Stop' });
+  const single = key('Single', () => press('single'));
   watch(() => {
     run.classList.toggle('lit', state.mode !== 'single');
     run.style.setProperty('--lamp', state.mode === 'run' ? '#6fe58a' : '#ff8b80');
     single.classList.toggle('lit', state.mode === 'single');
   });
-  $('g-run').append(key('Auto\nScale', autoScale, { ariaLabel: 'Auto Scale' }), key('Default\nSetup', defaultSetup, { ariaLabel: 'Default Setup' }), run, single);
+  $('g-run').append(run, single);
 
   // Tools
-  for (const name of ['measure', 'cursors', 'math', 'acquire', 'display', 'utility'] as const) {
-    const tool = key(menuName(name), () => open(name));
-    watch(() => { tool.classList.toggle('lit', state.menu === name || (name === 'utility' && (state.menu === 'help' || state.menu === 'reset'))); });
-    $('g-tools').append(tool);
-  }
+  $('g-tools').append(...(['measure', 'cursors', 'math', 'display', 'utility'] as const).map(menuKey));
 
+  // Vertical
   // Vertical
   for (let i = 0; i < 4; i++) {
     const channel = () => settings().channels[i]!;
@@ -96,25 +129,12 @@ export function buildPanel(state: PanelState, { changed, press, open, autoScale,
   // Trigger
   const menu = key('Menu', () => open('trigger'), { title: 'Trigger menu' });
   watch(() => { menu.classList.toggle('lit', state.menu === 'trigger'); });
-  const modes = (['Auto', 'Normal'] as const).map((name) => el('span', {}, name));
-  const mode = key('', () => {
-    const { trigger } = settings();
-    trigger.mode = trigger.mode === 'Auto' ? 'Normal' : 'Auto';
-    toast(`${trigger.mode} trigger mode`);
-    changed();
-  });
-  mode.classList.add('mode');
-  mode.append(...modes);
-  watch(() => {
-    modes.forEach((half) => half.classList.toggle('on', half.textContent === settings().trigger.mode));
-    mode.title = mode.ariaLabel = `Trigger mode, ${settings().trigger.mode}`;
-  });
   $('g-trigger').append(knob({
-    name: 'Trigger level', size: 40, travel: 2, quick: true, caption: 'Level', color: '#ffb25e',
+    name: 'Trigger level', size: 40, travel: 2, quick: true, caption: 'Level', hint: 'Push 50%', color: '#ffb25e',
     text: () => `${si(shownLevel(settings()), 'V')} on ${SOURCES[settings().trigger.source]}`,
     turn: (n) => { turnLevel(state, n); changed(); },
     push: () => press('middle'),
-  }), menu, mode, key('Force', () => press('force')));
+  }), menu, key('Force', () => press('force')));
 
   ['1', '2', '3', '4', 'EXT'].forEach((name, i) => {
     const input = el('div', { className: 'bnc', style: `left:${columnX(i) - 44}px` }, el('span', {}, name));

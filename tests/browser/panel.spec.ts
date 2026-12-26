@@ -109,6 +109,8 @@ test('the wheel turns a knob and does not scroll the page', async ({ page, isMob
 test('a dragged tip reads its new point', async ({ page }) => {
   await drag(page, await end(page, 'Probe 1 tip'), await center(page.locator('#tp-f-in')));
   await expect(hand(page, 'Probe 1 tip')).toHaveAttribute('aria-label', 'Probe 1 tip, Input');
+  // Without a ground, hum would add to the reading.
+  await connect(page, 'Probe 1 ground clip', 'GND 1');
   await addPeakToPeak(page);
   // The untrimmed probe shifts the reading by a few percent.
   await expect.poll(() => peakToPeak(page)).toBeGreaterThan(1.7);
@@ -171,14 +173,70 @@ test('the run keys and setups work', async ({ page }) => {
   await expect(screen(page)).toHaveText(/^Triggered\. .*Channel 1 at (20|50)\.0.mV per division/);
 });
 
+test('Zoom spreads out a part, and the Horizontal knobs work on it', async ({ page }) => {
+  await connectInput(page);
+  const [time, position, zoom] = [dial(page, TIME), dial(page, 'Horizontal position'), key(page, 'Zoom')];
+  await press(zoom);
+  await expect(zoom).toHaveAttribute('aria-pressed', 'true');
+  await expect(screen(page)).toHaveText(/100.µs per division.*Zoom at 20\.0.µs per division/);
+  await time.press('ArrowUp');
+  await expect(time).toHaveAttribute('aria-valuetext', /^10\.0.µs/);
+  await position.press('ArrowLeft');
+  await expect(position).toHaveAttribute('aria-valuetext', /^500.ns/);
+  await position.press('Enter');
+  await expect(position).toHaveAttribute('aria-valuetext', /^0.s/);
+  // The part grows no wider than the screen.
+  for (let i = 0; i < 6; i++) await time.press('ArrowDown');
+  await expect(time).toHaveAttribute('aria-valuetext', /^100.µs/);
+  await time.press('ArrowUp');
+  await press(zoom);
+  await expect(time).toHaveAttribute('aria-valuetext', /^100.µs/);
+  await expect(screen(page)).not.toHaveText(/Zoom/);
+  await press(zoom);
+  await press(key(page, 'Auto Scale'));
+  await expect(zoom).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the grid makes room for readouts only when there are some', async ({ page }) => {
+  /** Whether a line runs down the whole grid at a place across the screen. */
+  const line = (x: number) => page.evaluate((x) => {
+    const small = Object.assign(document.createElement('canvas'), { width: 549, height: 337 });
+    const pen = small.getContext('2d')!;
+    pen.drawImage(document.querySelector<HTMLCanvasElement>('#screen')!, 0, 0, 549, 337);
+    const { data } = pen.getImageData(x - 1, 40, 3, 270);
+    let count = 0;
+    for (let y = 0; y < 270; y++) if ([0, 1, 2].some((i) => data[(y * 3 + i) * 4 + 2]! > 40)) count++;
+    return count > 250;
+  }, x);
+  const [wide, narrow] = [535, 425];
+  await expect.poll(() => line(wide)).toBe(true);
+  expect(await line(narrow)).toBe(false);
+  await addPeakToPeak(page);
+  await expect.poll(() => line(narrow)).toBe(true);
+  expect(await line(wide)).toBe(false);
+  await press(key(page, 'Measure Readouts, Clear all'));
+  await expect.poll(() => line(wide)).toBe(true);
+  await press(key(page, 'Cursors'));
+  await press(key(page, 'Cursors Cursors, Off'));
+  await expect.poll(() => line(narrow)).toBe(true);
+});
+
+test('a softkey switches the trigger mode', async ({ page }) => {
+  await press(key(page, 'Menu'));
+  await press(key(page, 'Trigger Mode, Auto'));
+  await expect(screen(page)).toHaveText(/Normal trigger mode/);
+  await press(key(page, 'Trigger Mode, Normal'));
+  await expect(screen(page)).toHaveText(/Auto trigger mode/);
+});
+
 test('Persistence keeps old traces until Clear or a new scale', async ({ page }) => {
   /** Share of the grid that the yellow trace covers. */
   const lit = () => page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>('#screen')!;
-    const small = Object.assign(document.createElement('canvas'), { width: 500, height: 337 });
+    const small = Object.assign(document.createElement('canvas'), { width: 549, height: 337 });
     const pen = small.getContext('2d')!;
-    pen.drawImage(canvas, 0, 0, 500, 337);
-    const { data } = pen.getImageData(24, 40, 340, 270);
+    pen.drawImage(canvas, 0, 0, 549, 337);
+    const { data } = pen.getImageData(24, 40, 500, 270);
     let count = 0;
     for (let i = 0; i < data.length; i += 4) if (data[i]! > 70 && data[i]! - data[i + 2]! > 40) count++;
     return count / (data.length / 4);

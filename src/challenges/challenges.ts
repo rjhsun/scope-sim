@@ -221,6 +221,7 @@ export const CHALLENGES: readonly Challenge[] = [
           Object.assign(settings.cursors, { on: false, source: 0 });
           Object.assign(settings.acquire, { mode: 'Sample' });
           settings.math.op = 'Off';
+          settings.zoom.on = false;
         },
       };
     },

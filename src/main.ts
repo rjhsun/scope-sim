@@ -45,6 +45,7 @@ let dirty = true;
 let waiting = false;
 let frame: Frame | null = null;
 let traces: Trace[] = [];
+let zoom: Trace[] | null = null;
 let stale = true;
 const history = new History();
 
@@ -59,8 +60,8 @@ worker.addEventListener('message', ({ data }: MessageEvent<Frame>) => {
   waiting = false;
   frame = data;
   if (data.traces) {
-    traces = data.traces;
-    history.add(traces, density());
+    ({ traces, zoom } = { traces: data.traces, zoom: data.zoom });
+    history.add(traces, zoom, density());
   }
   if (data.middle !== undefined) { setLevel(state, data.middle); changed(); refresh(); }
   if (state.mode !== data.mode && !commands.length) { state.mode = data.mode; refresh(); }
@@ -221,7 +222,7 @@ function tick(time: number): void {
   if (time - askedAt >= (calm.matches && !dirty && !commands.length ? 250 : 31)) { askedAt = time; ask(); }
   if (!frame) return;
   if (stale || levelShown !== state.levelShown) {
-    draw(canvas, density(), { settings: state.settings, frame, traces, history: history.picture, selected: state.selected, menu: state.menu, levelShown: state.levelShown });
+    draw(canvas, density(), { settings: state.settings, frame, traces, zoom, history: history.picture, selected: state.selected, menu: state.menu, levelShown: state.levelShown });
     stale = false;
     levelShown = state.levelShown;
   }

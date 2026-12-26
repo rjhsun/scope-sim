@@ -14,6 +14,8 @@ export interface KnobOptions {
   size: number;
   color?: string;
   caption?: string;
+  /** What a push does, printed below the knob. */
+  hint?: string;
   marks?: keyof typeof MARKS;
   /** Drag distance for one step. */
   travel?: number;
@@ -46,7 +48,7 @@ let scale = 1;
 export const setKnobScale = (value: number): void => { scale = value; };
 
 /** Clockwise is up, right, around to the right, scroll up and arrow up. A press without a turn is a push. */
-export function knob({ name, size, color, caption, marks, travel = 16, quick = false, list, turn, push, text, angle, fine }: KnobOptions): HTMLElement {
+export function knob({ name, size, color, caption, hint, marks, travel = 16, quick = false, list, turn, push, text, angle, fine }: KnobOptions): HTMLElement {
   const cap = el('i');
   const dial = el('div', { className: 'knob', tabIndex: 0, title: name, role: 'spinbutton', 'aria-label': name, style: `width:${size}px;height:${size}px;${color ? `--ring:${color}` : ''}` }, cap);
   /** Degrees and drag distance for one step. */
@@ -130,5 +132,5 @@ export function knob({ name, size, color, caption, marks, travel = 16, quick = f
   if (!marks && caption === undefined) return dial;
   const holder = el('div', { className: 'marked' }, dial);
   if (marks) holder.insertAdjacentHTML('beforeend', MARKS[marks].map((d) => `<svg viewBox="0 0 15 12"><path d="${d}"/></svg>`).join(''));
-  return el('div', { className: 'knob-box' }, holder, ...(caption ? [caption] : []));
+  return el('div', { className: 'knob-box' }, holder, ...(caption ? [caption] : []), ...(hint ? [el('small', { className: 'hint', ariaHidden: 'true' }, hint)] : []));
 }
