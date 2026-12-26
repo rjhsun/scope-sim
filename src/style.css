@@ -21,7 +21,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+body { margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: none; }
 h1, h2, p { margin: 0; }
 button, select, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -37,7 +37,8 @@ dialog button:hover, .card button:hover { background: var(--inset); }
 
 /* The stage has a fixed size and is scaled to fit the window. */
 #fit { flex: 1; min-height: 0; position: relative; overflow: hidden; }
-#stage { position: absolute; transform-origin: 0 0; user-select: none; -webkit-user-select: none; }
+/* A quick double tap must not zoom, and a long press must not open a menu. */
+#stage { position: absolute; transform-origin: 0 0; user-select: none; -webkit-user-select: none; touch-action: manipulation; -webkit-touch-callout: none; }
 
 dialog { width: min(760px, calc(100vw - 32px)); max-width: none; border: 1px solid var(--edge); border-radius: 10px; background: var(--page); color: var(--ink); font-size: 14px; }
 dialog form { display: flex; justify-content: space-between; align-items: center; }

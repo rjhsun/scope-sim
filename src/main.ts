@@ -3,6 +3,7 @@ import './instrument.css';
 import { startBench } from './bench/bench';
 import type { Bench } from './bench/bench';
 import { buildBench } from './panel/bench';
+import { buildChallenge } from './panel/challenge';
 import { $, refresh, toast, watch } from './panel/dom';
 import { buildGenerator } from './panel/generator';
 import { setKnobScale } from './panel/knob';
@@ -112,17 +113,31 @@ function defaultSetup(): void {
 const benchView = buildBench(bench, changed);
 const coarseGenerator = buildGenerator(bench.generator, changed);
 /** Presses only count up, or an undo would press the button again. */
-function setBench({ generator, board, probes, shorted }: Omit<Bench, 'presses' | 'held'>): void {
+function setBench({ generator, board, probes, shorted }: Omit<Bench, 'presses' | 'held' | 'unknowns'>): void {
   Object.assign(bench.generator, generator);
   Object.assign(bench, { board, probes, shorted });
   coarseGenerator();
   benchView.settle();
 }
+const restartChallenge = buildChallenge({
+  begin: (start) => {
+    bench.unknowns = start?.task.unknowns ?? {};
+    if (start) {
+      benchView.show(start.challenge.board);
+      start.task.prepare?.(bench, state.settings);
+      if (start.task.prepare) commands.push('run');
+    }
+    changed();
+    refresh();
+  },
+  context: () => ({ bench, fronts: state.settings.channels, rate: state.rate }),
+});
 function resetBench(): void {
   const saved: Setup = { ...snapshot(state), bench: structuredClone(bench) };
   setBench(startBench());
   Object.assign(state, { settings: startSettings(), mode: 'run', selected: 0, fine: coarse() });
   openMenu(0);
+  restartChallenge();
   commands.push('reset');
   changed();
   offerUndo('Reset Bench', saved);
@@ -166,7 +181,7 @@ function switchTheme(): void {
   try { localStorage.setItem(THEME, root.dataset.theme); } catch { /* Storage can be off. */ }
 }
 
-buildPanel(state, { changed, press, open: openMenu, autoScale, defaultSetup, resetBench, theme: switchTheme });
+buildPanel(state, { changed, press, open: openMenu, autoScale, defaultSetup, resetBench, theme: switchTheme, help: () => $<HTMLDialogElement>('help').showModal() });
 watch(() => { stale = true; });
 new ResizeObserver(fit).observe($('fit'));
 fit();

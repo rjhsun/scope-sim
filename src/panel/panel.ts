@@ -16,12 +16,10 @@ export interface PanelActions {
   defaultSetup: () => void;
   resetBench: () => void;
   theme: () => void;
+  help: () => void;
 }
 
-/** Keys that wait for a later step of the plan. */
-const later = (label: string, step: number) => key(label, () => {}, { disabled: true, title: `Arrives in step ${step}`, ariaLabel: `${label}, arrives in step ${step}` });
-
-export function buildPanel(state: PanelState, { changed, press, open, autoScale, defaultSetup, resetBench, theme }: PanelActions): void {
+export function buildPanel(state: PanelState, { changed, press, open, autoScale, defaultSetup, resetBench, theme, help }: PanelActions): void {
   const settings = () => state.settings;
 
   // Horizontal
@@ -56,7 +54,7 @@ export function buildPanel(state: PanelState, { changed, press, open, autoScale,
     watch(() => { tool.classList.toggle('lit', state.menu === name); });
     $('g-tools').append(tool);
   }
-  $('g-tools').append(later('Help', 8), key('Light/Dark', theme), key('Reset Bench', resetBench));
+  $('g-tools').append(key('Help', help), key('Light/Dark', theme), key('Reset Bench', resetBench));
 
   // Vertical
   for (let i = 0; i < 4; i++) {

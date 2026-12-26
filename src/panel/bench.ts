@@ -33,6 +33,8 @@ export interface BenchView {
   arrange: (layout: LayoutName) => void;
   /** Put loose tips and clips back at rest. */
   settle: () => void;
+  /** Lay out another board. */
+  show: (board: BoardName) => void;
 }
 
 /** Draw the board and the probes, and let hands move them. */
@@ -68,11 +70,13 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
 
   let drawn = '';
   function drawBoard(): void {
-    const now = JSON.stringify([bench.board, bench.shorted, layout]);
+    const now = JSON.stringify([bench.board, bench.shorted, layout, bench.unknowns]);
     if (now === drawn) return;
     drawn = now;
     const [x, y] = LAYOUTS[layout].pcb;
-    const board = svg('g', { transform: `translate(${x} ${y})` }, `<rect class="pcb" width="${PCB.w}" height="${PCB.h}" rx="7"/>${ART[bench.board]}`);
+    // A hidden part must not show its usual value.
+    const art = bench.unknowns.capacitor ? ART[bench.board].replace('10 nF', '?') : ART[bench.board];
+    const board = svg('g', { transform: `translate(${x} ${y})` }, `<rect class="pcb" width="${PCB.w}" height="${PCB.h}" rx="7"/>${art}`);
     if (bench.board === 'Digital') board.append(pushButton());
     $('layer-board').replaceChildren(board);
     // Names lie above the probes, so cables and clips never hide them.
@@ -353,5 +357,6 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
       drawProbes();
     },
     settle,
+    show: chooseBoard,
   };
 }

@@ -32,6 +32,7 @@ function once<T>(store: Map<string, T>, key: string, make: () => T): T {
 /** What CH1 to CH4 and EXT receive. */
 export function inputsFor(bench: Bench, fronts: readonly Front[], pushes: readonly Push[] = []): Signal[] {
   const wirings = bench.probes.map((_, i) => wiringOf(bench, i));
+  const { unknowns } = bench;
   return bench.probes.map(({ ten, trim }, index) => {
     const { coupling, limit, invert } = fronts[index] ?? EXT;
     const { tip, ground, back, earth, loose, tied } = wirings[index]!;
@@ -42,17 +43,17 @@ export function inputsFor(bench: Bench, fronts: readonly Front[], pushes: readon
       return i !== index && at !== null && at !== 'gnd' && circuits.includes(CIRCUITS[at]) ? [{ at, ten: other.ten, trim: other.ten ? other.trim : 0 }] : [];
     });
 
-    const setup = JSON.stringify([circuits.map(({ name }) => name), tip, ten, ten ? trim : 0, ground, back, earth, tied, coupling, limit, others]);
+    const setup = JSON.stringify([circuits.map(({ name }) => name), tip, ten, ten ? trim : 0, ground, back, earth, tied, coupling, limit, others, unknowns]);
     const responses = once(solved, setup, () => {
       const net = new Network();
-      for (const circuit of circuits) circuit.build(net);
+      for (const circuit of circuits) circuit.build(net, unknowns);
       for (const node of tied) net.resistor(node, earth, TIE);
       // The supply of a loose board leaks to earth, and its own ground moves with it.
       if (loose) net.resistor(earth, 'gnd', PARTS.leakResistance).capacitor(earth, 'gnd', PARTS.leakCapacitance);
       others.forEach((other, i) => load(net, `other${i}`, other, other.at, earth));
       return net.respond(connect(net, 'probe', { ten, trim }, ground, { coupling, limit }, tip ?? undefined, back));
     });
-    const controls = { generator: bench.generator, pushes };
+    const controls = { generator: bench.generator, pushes, unknowns };
     return once(driven, JSON.stringify([setup, circuits.map(({ uses }) => uses && controls[uses]), invert]), () => {
       const signal = drive(responses, {
         ...Object.assign({}, ...circuits.map((circuit) => circuit.waves(controls))),

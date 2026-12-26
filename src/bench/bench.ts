@@ -3,6 +3,7 @@ import { padOf, pointAt } from './boards';
 import type { BoardName, Point } from './boards';
 import { CIRCUITS } from './circuits';
 import type { Generator } from './generator';
+import type { Unknowns } from './unknowns';
 
 /** A probe and where its ends are. A null end touches nothing. */
 export interface BenchProbe extends Probe {
@@ -33,6 +34,8 @@ export interface Bench {
   /** How often the push button was pressed, and whether a finger is on it. */
   presses: number;
   held: boolean;
+  /** What a challenge hides in the boards. */
+  unknowns: Unknowns;
 }
 
 /** The first probe watches the generator. Every trimmer starts slightly wrong. */
@@ -43,6 +46,7 @@ export const startBench = (): Bench => ({
   shorted: null,
   presses: 0,
   held: false,
+  unknowns: {},
 });
 
 /** The point that the ground of a probe touches. A spring reaches only the pad beside its own tip. */

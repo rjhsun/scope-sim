@@ -192,6 +192,8 @@ Each challenge draws random values, so answers cannot be reused. Enter readings 
 9. Find a small tone hidden beside a large one
 10. Find the true frequency of an aliased trace
 
+A challenge hides its values in the parts of a board. Its board opens by itself, and probes on another board go back to rest. The trimmers stay as they are, because an untrimmed probe is one of the traps. Only the alias challenge also sets up the scope and a probe. Reset Bench keeps the hidden values and starts the challenge over.
+
 Allow 5 percent error by default, and widen it where the display cannot resolve that much. Explain recognizable errors. An answer that is off by exactly 10 should point to the probe ratio. An answer that matches the aliased frequency should point to the sample rate. An answer that matches the reading of an untrimmed probe should point to compensation. Work that out from the trimmer on the probe in use.
 
 ## Layout
@@ -335,7 +337,7 @@ Keep `signals`, `circuit`, `scope` and `challenges` free of page code so unit te
 | 5 | Probes, grounding faults and all four boards. Done | Every row of the fault table reproduces |
 | 6 | Measurements, cursors, acquisition modes and math. Done | Readings match known signals within the expected resolution |
 | 7 | FFT and pulse width trigger. Done | The hidden tone and the rare glitch can both be found |
-| 8 | Challenges and help | All ten can be solved from the front panel alone |
+| 8 | Challenges and help. Done | All ten can be solved from the front panel alone |
 | 9 | Touch, keyboard, speed and publishing | Browser tests pass in Chromium and WebKit |
 
 Step 1 comes first because the look and feel carry the most risk. It needs no build tools.
@@ -352,7 +354,8 @@ Step 1 comes first because the look and feel carry the most risk. It needs no bu
 - Rise and fall times stay correct as the trace pans, turn to dashes when an edge is cut off, and are never negative
 - A new probe ratio scales the trigger level by the same factor and leaves a stopped trace unchanged on the screen
 - A challenge answer read through an untrimmed probe gets the compensation hint
-- Each challenge is solvable for 1000 random draws, using readings from the simulated scope
+- Each challenge is solvable for 1000 random draws, using readings from the simulated scope. `pnpm test` tries 25. Set `DRAWS` to 1000 before a release
+- The highest and lowest value of every test point match a dense look at its signal
 
 ## Tools
 

@@ -110,9 +110,11 @@
 #challenge { left: 0; width: 236px; overflow: auto; user-select: text; -webkit-user-select: text; }
 #challenge-pick { width: 100%; font-weight: 600; padding: 3px 4px; }
 #challenge p { margin: 7px 0; line-height: 1.350; }
-.field { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 6px; margin-bottom: 4px; }
+.field { display: grid; grid-template-columns: 82px 1fr 18px; align-items: center; gap: 5px; margin-bottom: 4px; line-height: 1.2; }
 .card .field input, .card .field select { width: 100%; min-width: 0; padding: 2px 6px; }
 .actions { display: flex; gap: 6px; margin-top: 7px; }
+.card .actions button { padding: 4px 9px; white-space: nowrap; }
+.card .field [aria-invalid="true"] { border-color: var(--caution); box-shadow: 0 0 0 1px var(--caution); }
 .card .actions .main { background: var(--accent); border-color: var(--accent); color: var(--page); }
 #challenge ol { margin: 8px 0; padding-left: 18px; } #challenge li { margin-bottom: 7px; line-height: 1.350; }
 #verdict.good { color: var(--good); } #verdict.off { color: var(--caution); }
@@ -163,7 +165,7 @@
 .point.near circle:first-child { stroke: #fff; stroke-width: 5; }
 #bench .name { font-size: 13px; text-anchor: middle; font-weight: 600; fill: #fff; stroke: #11604a; stroke-width: 3; paint-order: stroke; }
 #bench .name.off-board { fill: var(--ink); stroke: none; }
-.push { pointer-events: auto; cursor: pointer; }
+.push { pointer-events: auto; cursor: pointer; touch-action: none; }
 .push:focus { outline: none; }
 .push:focus-visible .part { stroke: #fff; stroke-width: 2; }
 .push .cap { fill: #d6453d; stroke: #7c211c; stroke-width: 1.500; }
@@ -214,6 +216,3 @@
 .wide #tp-menu { grid-template-rows: repeat(4, 32px); }
 .wide #tp-menu button { padding: 0 9px; }
 
-/* Parts that wait for a later step */
-.key:disabled { cursor: default; opacity: .45; filter: none; transform: none; }
-#challenge h2 { font-size: 14px; font-weight: 600; line-height: 20px; }

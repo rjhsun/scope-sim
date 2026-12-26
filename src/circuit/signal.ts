@@ -172,27 +172,53 @@ function addRun({ lines, rest, base, rate, poles, startRe, startIm }: Run, start
   const first = single ? between(lines.start, start) : wrap(phaseIn(start, period) - phaseIn(lines.start, period), period);
   const samples = out.length;
   const modes = poles.length;
+  const stride = wrap(step, period);
   let segment = 0;
+  let t = first;
+  let lone = false;
   for (let k = 0; k < samples;) {
-    const t = single ? first + k * step : wrap(first + wrap(k * step, period), period);
+    // Where every sample falls into another segment, steps are cheaper than a remainder. Start afresh now and then.
+    if (single || !lone || k % BLOCK === 0) t = single ? first + k * step : wrap(first + wrap(k * step, period), period);
+    else { t += stride; if (t >= period) t -= period; }
     if (t < 0) {
       const count = step > 0 ? Math.min(samples - k, Math.ceil(-t / step)) : samples - k;
       for (const end = k + Math.max(1, count); k < end; k++) out[k]! += rest;
       continue;
     }
-    if (at[segment]! > t || (at[segment + 1] ?? period) <= t) segment = find(at, t);
-    const inside = t - at[segment]!;
-    const left = (at[segment + 1] ?? period) - t;
-    const count = step > 0 ? Math.min(samples - k, Math.max(1, Math.ceil(left / step))) : samples - k;
-    const [level, tilt] = [base[segment]!, rate[segment]!];
+    let begin = at[segment]!;
+    let end = segment + 1 < at.length ? at[segment + 1]! : period;
+    if (begin > t || end <= t) {
+      segment = find(at, t);
+      begin = at[segment]!;
+      end = segment + 1 < at.length ? at[segment + 1]! : period;
+    }
+    const inside = t - begin;
+    const count = step > 0 ? Math.min(samples - k, Math.max(1, Math.ceil((end - t) / step))) : samples - k;
+    const level = base[segment]!;
+    const tilt = rate[segment]!;
+    lone = count === 1;
+    if (lone) {
+      let value = level + tilt * inside;
+      for (let m = 0; m < modes; m++) {
+        const { re, im } = poles[m]!;
+        // Far less than a femtovolt is left by then.
+        if (re * inside < -60) continue;
+        const fade = Math.exp(re * inside);
+        const from = segment * modes + m;
+        value += im === 0 ? startRe[from]! * fade : fade * (startRe[from]! * Math.cos(im * inside) - startIm[from]! * Math.sin(im * inside));
+      }
+      out[k]! += value;
+      k++;
+      continue;
+    }
     for (let j = 0; j < count; j++) out[k + j]! += level + tilt * (inside + j * step);
 
     for (let m = 0; m < modes; m++) {
       const { re: pr, im: pi } = poles[m]!;
       const [sr, si] = [startRe[segment * modes + m]!, startIm[segment * modes + m]!];
       const size = Math.abs(sr) + Math.abs(si);
-      const keep = count > 1 ? Math.exp(pr * step) : 0;
-      const [turnCos, turnSin] = pi === 0 || count === 1 ? [keep, 0] : [keep * Math.cos(pi * step), keep * Math.sin(pi * step)];
+      const keep = Math.exp(pr * step);
+      const [turnCos, turnSin] = pi === 0 ? [keep, 0] : [keep * Math.cos(pi * step), keep * Math.sin(pi * step)];
       for (let from = 0; from < count; from += BLOCK) {
         const time = inside + from * step;
         const fade = Math.exp(pr * time);

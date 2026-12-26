@@ -20,6 +20,8 @@ const SINE_POINTS = 32;
 const DECAY = [0.3, 0.7, 1.2, 2, 3, 5, 8];
 /** A decay below this many volts no longer matters. */
 const GONE = 1e-6;
+/** A curve that strays less than this many volts from a straight line counts as straight. */
+const STRAIGHT = 2e-5;
 const origin: Instant = { whole: 0, part: 0 };
 
 const known = new WeakMap<Signal, Grid[]>();
@@ -36,17 +38,25 @@ export function gridsOf(signal: Signal): Grid[] {
     lines.at.forEach((begin, i) => {
       const length = (lines.at[i + 1] ?? lines.period) - begin;
       const offsets = [0];
+      let bow = 0;
       poles.forEach(({ re, im }, m) => {
         const k = i * poles.length + m;
         // How many time constants pass before it is gone.
         const life = Math.log((Math.abs(startRe[k]!) + Math.abs(startIm[k]!)) / GONE);
         if (!(life > 0)) return;
+        // A slow pole bends the whole segment, and its peak can lie anywhere inside.
+        const turn = Math.hypot(re, im) * length;
+        if (turn < 2) bow += ((Math.abs(startRe[k]!) + Math.abs(startIm[k]!)) * turn ** 2) / 8;
         if (im === 0) offsets.push(...DECAY.filter((x) => x < life).map((x) => x / -re));
         else {
           const step = (2 * Math.PI) / Math.abs(im) / 10;
           for (let n = 1; n <= 80 && n * step * -re < Math.min(7, life); n++) offsets.push(n * step);
         }
       });
+      if (bow > STRAIGHT) {
+        const parts = Math.min(16, 1 + Math.ceil(Math.sqrt(bow / STRAIGHT)));
+        for (let n = 1; n < parts; n++) offsets.push((n / parts) * length);
+      }
       at.push(...offsets.filter((x) => x < length).map((x) => begin + x));
     });
     grids.push({ part: { offset: 0, sines: [], runs: [run] }, period: lines.period, start: lines.start, at: [...new Set(at)].sort((a, b) => a - b), size: Infinity });

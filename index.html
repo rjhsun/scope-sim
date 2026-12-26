@@ -33,15 +33,16 @@
         <div id="bncs"></div>
       </section>
 
-      <section class="card" id="challenge" aria-label="Try it">
-        <h2>Try it</h2>
-        <ol>
-          <li>Put tip 2 on RC out and clip 2 on GND. Press the 2 key.</li>
-          <li>Put tip 1 on 1 kHz and clip 1 on the GND beside it. Push the Level knob. Turn the yellow screw until the corners are square.</li>
-          <li>Open the Digital board. Put tip 1 on Clock and clip 1 on GND 1, then push Level. Swap the long lead for the spring.</li>
-          <li>Probe Button. Set a falling trigger at 1.5 V. Press Single, then the red button.</li>
-          <li>Open the Power board. Put one clip on GND 1 and another on 5 V rail.</li>
-        </ol>
+      <section class="card" id="challenge" aria-label="Challenges">
+        <select id="challenge-pick" aria-label="Challenge"></select>
+        <div id="challenge-body">
+          <ol>
+            <li>Drag the yellow probe tip from Input to Buffer out. Leave its clip on GND 1.</li>
+            <li>Press Auto Scale. Then turn the volts and time knobs.</li>
+            <li>Press Measure. Choose a type, then press Add.</li>
+            <li>Choose a challenge from the list above. Each one hides new values in a board.</li>
+          </ol>
+        </div>
       </section>
 
       <section class="card" id="generator" aria-label="Function generator">
@@ -60,6 +61,81 @@
       <div id="probe-panel" role="dialog" hidden></div>
     </div>
   </main>
+
+  <dialog id="help" aria-labelledby="help-title">
+    <form method="dialog"><h2 id="help-title">Help</h2><button type="submit">Close</button></form>
+    <div class="help-columns">
+      <section>
+        <h3>See an unknown signal</h3>
+        <ol>
+          <li>Put a ground clip on GND, then the tip on the signal.</li>
+          <li>Press Auto Scale.</li>
+          <li>Fill most of the screen with the volts knob.</li>
+          <li>Show two or three cycles with the time knob.</li>
+          <li>Push Level if the trace runs.</li>
+        </ol>
+      </section>
+      <section>
+        <h3>Knobs</h3>
+        <ul>
+          <li>Scroll over a knob, or use the arrow keys.</li>
+          <li>Drag up, right or clockwise to turn it up.</li>
+          <li>Click a knob or press Enter to push it.</li>
+          <li>Push a scale knob for fine steps.</li>
+          <li>Push a position knob to center it.</li>
+          <li>Push Level for the middle of the signal.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Keys</h3>
+        <ul>
+          <li>Press a channel key again to turn the channel off.</li>
+          <li>Press a softkey under the screen to change its setting.</li>
+          <li>Turn Entry to adjust the highlighted setting.</li>
+          <li>Push Entry to step to the next cursor.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Trigger</h3>
+        <ul>
+          <li>Auto always sweeps. Normal waits for a trigger.</li>
+          <li>Press Single to catch one event, then stop.</li>
+          <li>Raise Holdoff to skip edges inside a burst.</li>
+          <li>Use the pulse width type to catch a glitch.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Probes</h3>
+        <ul>
+          <li>Drag a tip or ground clip, or click it for a list.</li>
+          <li>Match the 1x or 10x switch to the Probe softkey.</li>
+          <li>Turn the small screw to compensate a 10x probe.</li>
+          <li>Use the spring for fast edges. It reaches only the small pad beside a test point.</li>
+          <li>Keep clips on GND. The scope joins them all to earth.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Readings that look wrong</h3>
+        <ul>
+          <li>Off by 10. Check the probe ratio.</li>
+          <li>Dashes. Show a full cycle or the whole edge.</li>
+          <li>Question mark. Bring the trace back on the screen.</li>
+          <li>Less than sign. Use a faster time scale.</li>
+          <li>Frequency far too low. Check the sample rate for aliasing.</li>
+          <li>Ringing. Shorten the ground with the spring.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Spectrum</h3>
+        <ul>
+          <li>Press Math and choose FFT.</li>
+          <li>Slow the time scale to tell close tones apart.</li>
+          <li>Set the cursor source to Math to read a peak.</li>
+          <li>Turn the channel off for a clear view. The FFT keeps running.</li>
+        </ul>
+      </section>
+    </div>
+  </dialog>
 
   <svg class="screen-reader" aria-hidden="true">
     <defs>

@@ -14,6 +14,7 @@ const STEPS = 25;
 /** Random noise, in divisions and in volts at the input. */
 const NOISE = { divisions: 0.02, volts: 1e-4 };
 
+const LEVELS = new Float64Array(256);
 const TABLE = Float32Array.from({ length: 1 << 16 }, (_, i) => noise(1, i));
 
 /**
@@ -57,9 +58,12 @@ export function readSamples(record: Record, channel: number, from: number, count
   } else sample(signal, time(from), record.step, out);
   const spread = Math.hypot(NOISE.divisions, NOISE.volts / scale);
   const start = record.seed * 7919 + channel * 16411 + from;
+  // The converter has only 256 levels, so work out their volts once. This loop runs for every sample.
+  for (let i = 0; i < 256; i++) LEVELS[i] = ((i - 128) / STEPS - pos) * scale;
+  const [gain, middle, shake] = [STEPS / scale, pos * STEPS + 128.5, spread * STEPS];
   for (let i = 0; i < count; i++) {
-    const place = out[i]! / scale + pos + spread * TABLE[(start + i) & 0xffff]!;
-    out[i] = (clamp(Math.round(place * STEPS), -128, 127) / STEPS - pos) * scale;
+    const level = out[i]! * gain + middle + shake * TABLE[(start + i) & 0xffff]!;
+    out[i] = LEVELS[level < 0 ? 0 : level >= 256 ? 255 : level | 0]!;
   }
   return out;
 }
@@ -155,14 +159,19 @@ function trace(record: Record, channel: number, settings: Settings, read: Read, 
   // Many samples. Draw the range that each column covers.
   const firstColumn = clamp(Math.floor(place(start) * COLUMNS), 0, COLUMNS - 1);
   const lastColumn = clamp(Math.floor(place(end) * COLUMNS), 0, COLUMNS - 1);
-  const low = new Float32Array(lastColumn - firstColumn + 1).fill(Infinity);
-  const high = new Float32Array(low.length).fill(-Infinity);
+  const low = new Float32Array(lastColumn - firstColumn + 1);
+  const high = new Float32Array(low.length);
   const [origin, pace] = [place(start) * COLUMNS - firstColumn, (step / width) * COLUMNS];
-  for (let i = 0; i < values.length; i++) {
-    const column = clamp(Math.floor(origin + i * pace), 0, low.length - 1);
-    const value = values[i]!;
-    if (value < low[column]!) low[column] = value;
-    if (value > high[column]!) high[column] = value;
+  for (let column = 0, i = 0; column < low.length; column++) {
+    const stop = column === low.length - 1 ? values.length : Math.min(values.length, Math.ceil((column + 1 - origin) / pace));
+    let [bottom, top] = [Infinity, -Infinity];
+    for (; i < stop; i++) {
+      const value = values[i]!;
+      if (value < bottom) bottom = value;
+      if (value > top) top = value;
+    }
+    low[column] = bottom;
+    high[column] = top;
   }
   for (let i = 0; i < low.length; i++) {
     const ends = [toDivisions(low[i]!), toDivisions(high[i]!)] as const;

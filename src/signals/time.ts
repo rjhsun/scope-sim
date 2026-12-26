@@ -27,6 +27,8 @@ export function phaseIn(time: Instant, period: number): number {
 }
 
 export function wrap(time: number, period: number): number {
+  // Most calls need no division, and a remainder is slow.
+  if (time >= 0 && time < period) return time;
   const rest = time % period;
   if (rest >= 0) return rest;
   // A tiny negative rest can round up to a full period.
