@@ -48,7 +48,7 @@ export class Station {
     this.run(0.1);
     this.scope!.press('scale');
     this.step(0.01);
-    if (this.frame.scaled) this.settings = this.frame.scaled;
+    if (this.frame.scaled && !Array.isArray(this.frame.scaled)) this.settings = this.frame.scaled;
   }
   read(type: MeasureType, source = 0, to: number | null = null): number {
     this.settings.measures = [{ type, source, to }];

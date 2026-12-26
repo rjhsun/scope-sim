@@ -18,7 +18,7 @@ describe('a generator sine', () => {
     const lab = setup(freq, tdiv, (s) => { s.trigger.level = 0.03; });
     const enough = Math.max(0.2, 25 * tdiv);
     lab.run(2 * enough);
-    expect(lab.frame.state).toBe('Trig’d');
+    expect(lab.frame.state).toBe('Triggered');
     for (let i = 0; i < 6; i++) {
       lab.run(enough);
       for (const trace of lab.traces) {

@@ -7,6 +7,7 @@ import type { Signal } from '../circuit/signal';
 import { wiringOf } from './bench';
 import type { Bench } from './bench';
 import type { Push } from './button';
+import { pointAt } from './boards';
 import { CIRCUITS } from './circuits';
 
 /** The channel settings that change what the scope receives. */
@@ -29,6 +30,14 @@ function once<T>(store: Map<string, T>, key: string, make: () => T): T {
   return value;
 }
 
+/** Whether the ground wire of a probe shows what the converter radiates. The rectifier is too large a signal to notice it. */
+function switching(bench: Bench, index: number): boolean {
+  const { tip } = bench.probes[index]!;
+  if (bench.shorted !== null || tip === null) return false;
+  const { node, place } = pointAt(tip);
+  return place === 'Power' && node !== 'rectifier' && wiringOf(bench, index).earth === 'gnd';
+}
+
 /** What CH1 to CH4 and EXT receive. */
 export function inputsFor(bench: Bench, fronts: readonly Front[], pushes: readonly Push[] = []): Signal[] {
   const wirings = bench.probes.map((_, i) => wiringOf(bench, i));
@@ -36,14 +45,16 @@ export function inputsFor(bench: Bench, fronts: readonly Front[], pushes: readon
   return bench.probes.map(({ ten, trim }, index) => {
     const { coupling, limit, invert } = fronts[index] ?? EXT;
     const { tip, ground, back, earth, loose, tied } = wirings[index]!;
-    const circuits = [...new Set([tip, earth, ...tied].flatMap((node) => (node === null || node === 'gnd' ? [] : [CIRCUITS[node]])))];
+    // A ground wire near the converter picks up its switching, even with the tip on ground.
+    const near = switching(bench, index);
+    const circuits = [...new Set([tip, earth, ...tied, near ? 'switch' as const : null].flatMap((node) => (node === null || node === 'gnd' ? [] : [CIRCUITS[node]])))];
     // Other probes load the same circuits.
     const others = bench.probes.flatMap((other, i) => {
       const at = wirings[i]!.tip;
       return i !== index && at !== null && at !== 'gnd' && circuits.includes(CIRCUITS[at]) ? [{ at, ten: other.ten, trim: other.ten ? other.trim : 0 }] : [];
     });
 
-    const setup = JSON.stringify([circuits.map(({ name }) => name), tip, ten, ten ? trim : 0, ground, back, earth, tied, coupling, limit, others, unknowns]);
+    const setup = JSON.stringify([circuits.map(({ name }) => name), tip, ten, ten ? trim : 0, ground, back, earth, tied, coupling, limit, near, others, unknowns]);
     const responses = once(solved, setup, () => {
       const net = new Network();
       for (const circuit of circuits) circuit.build(net, unknowns);
@@ -51,7 +62,8 @@ export function inputsFor(bench: Bench, fronts: readonly Front[], pushes: readon
       // The supply of a loose board leaks to earth, and its own ground moves with it.
       if (loose) net.resistor(earth, 'gnd', PARTS.leakResistance).capacitor(earth, 'gnd', PARTS.leakCapacitance);
       others.forEach((other, i) => load(net, `other${i}`, other, other.at, earth));
-      return net.respond(connect(net, 'probe', { ten, trim }, ground, { coupling, limit }, tip ?? undefined, back));
+      if (near) net.capacitor('switch', 'field', PARTS.fieldCapacitance).resistor('field', 'gnd', PARTS.fieldResistance);
+      return net.respond(connect(net, 'probe', { ten, trim }, ground, { coupling, limit }, tip ?? undefined, back, near ? 'field' : undefined));
     });
     const controls = { generator: bench.generator, pushes, unknowns };
     return once(driven, JSON.stringify([setup, circuits.map(({ uses }) => uses && controls[uses]), invert]), () => {

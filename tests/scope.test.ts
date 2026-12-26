@@ -10,7 +10,7 @@ describe('modes', () => {
   test('Auto sweeps without a trigger, and Normal keeps the last trace', () => {
     const lab = new Lab(wave, (s) => { s.memory = 1e4; });
     lab.run(1);
-    expect(lab.frame.state).toBe('Trig’d');
+    expect(lab.frame.state).toBe('Triggered');
     lab.change((s) => { s.trigger.level = 3; });
     lab.run(1);
     expect(lab.frame.state).toBe('Auto');

@@ -50,7 +50,7 @@ export function knob({ name, size, color, caption, marks, travel = 16, quick = f
   const cap = el('i');
   const dial = el('div', { className: 'knob', tabIndex: 0, title: name, role: 'spinbutton', 'aria-label': name, style: `width:${size}px;height:${size}px;${color ? `--ring:${color}` : ''}` }, cap);
   /** Degrees and drag distance for one step. */
-  const pace = () => (list ? (list() ? { notch: 24, reach: 14 } : { notch: 9, reach: 2 }) : { notch: quick ? 9 : 20, reach: travel });
+  const pace = () => (fine?.() ? { notch: 9, reach: 5 } : list ? (list() ? { notch: 24, reach: 14 } : { notch: 9, reach: 2 }) : { notch: quick ? 9 : 20, reach: travel });
   let turned = 0;
   let last = 0;
   /** The wheel and keys speed up when used quickly. A drag always moves by distance. */
@@ -58,7 +58,7 @@ export function knob({ name, size, color, caption, marks, travel = 16, quick = f
     const time = performance.now();
     const gap = time - last;
     last = time;
-    turn(direction * (quick && !dragged ? (gap < 45 ? 4 : gap < 110 ? 2 : 1) : 1));
+    turn(direction * ((quick || fine?.()) && !dragged ? (gap < 45 ? 4 : gap < 110 ? 2 : 1) : 1));
     turned += direction * pace().notch;
     if (!angle) cap.style.transform = `rotate(${turned}deg)`;
     refresh();

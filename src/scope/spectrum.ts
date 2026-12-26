@@ -104,15 +104,27 @@ export function spanOf({ span, center }: MathTrace, rate: number): { low: number
   return span ? { low: center - span / 2, high: center + span / 2, span, center } : { low: 0, high: top, span: top, center: top / 2 };
 }
 
-/** Step the span. One that starts at 0 Hz keeps its start, and any other keeps its center. */
-export function turnSpan(math: MathTrace, rate: number, tdiv: number, direction: number): void {
-  const view = spanOf(math, rate);
-  // The time on the screen sets how close two lines can lie, so a smaller span shows nothing new.
-  const smallest = step125(2 / tdiv, 1);
-  const span = Math.max(step125(view.span, direction), smallest);
+/** The time on the screen sets how close two lines can lie, so a smaller span shows nothing new. */
+const smallestSpan = (tdiv: number): number => step125(2 / tdiv, 1);
+
+/** Set the span. One that starts at 0 Hz keeps its start, and any other keeps its center. */
+function setSpan(math: MathTrace, rate: number, span: number): void {
   if (span >= rate / 2) { math.span = 0; return; }
+  const view = spanOf(math, rate);
   Object.assign(math, { span, center: view.low <= 0 ? span / 2 : clampCenter(view.center, span, rate) });
 }
+
+/** Show the part of the spectrum where the signals on the screen lie. */
+export const startSpan = (math: MathTrace, rate: number, tdiv: number): void => setSpan(math, rate, smallestSpan(tdiv));
+
+/** Widen a span that a faster time scale has made too narrow. */
+export function widenSpan(math: MathTrace, rate: number, tdiv: number): void {
+  if (math.span && math.span < smallestSpan(tdiv)) setSpan(math, rate, smallestSpan(tdiv));
+}
+
+/** Step the span. */
+export const turnSpan = (math: MathTrace, rate: number, tdiv: number, direction: number): void =>
+  setSpan(math, rate, Math.max(step125(spanOf(math, rate).span, direction), smallestSpan(tdiv)));
 
 export const clampCenter = (center: number, span: number, rate: number): number => Math.max(span / 2, Math.min(center, rate / 2 - span / 2));
 

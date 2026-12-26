@@ -13,7 +13,7 @@ import { defaults } from '../src/scope/settings';
 import type { Settings } from '../src/scope/settings';
 import { extremes } from '../src/scope/trigger';
 import { between, instant, later } from '../src/signals/time';
-import { at, benchWith } from './lab';
+import { at, benchWith, settingsOf } from './lab';
 
 const fronts = defaults().channels;
 const start = instant(20);
@@ -179,6 +179,16 @@ describe('what goes wrong', () => {
     expect(over({}, { clip: 'd-g1' })).toBeGreaterThan(over({ clip: 'd-g1' }));
   });
 
+  test('a long lead picks up the switcher, and a spring hardly does', () => {
+    const rail = (probe: Partial<BenchProbe>) => height(benchWith('Power', { tip: 'p-rail', ...probe }));
+    expect(rail({ clip: 'p-g3' })).toBeGreaterThan(1.5 * rail({ spring: true }));
+    expect(rail({ spring: true })).toBeLessThan(0.06);
+    // A tip on ground beside its own clip shows the pickup alone.
+    expect(height(benchWith('Power', { tip: 'p-g4', clip: 'p-g3' }))).toBeGreaterThan(0.02);
+    // The Digital board has no switcher.
+    expect(height(benchWith('Digital', { tip: 'd-g1', clip: 'd-g2' }))).toBeLessThan(1e-6);
+  });
+
   test('a shorted board goes dead until it is reset, whichever clip did it', () => {
     const bench = benchWith('Power', { tip: 'p-rect', clip: 'p-rail' }, { tip: 'comp' }, { tip: 'p-sw', clip: 'p-g1' });
     bench.shorted = shortOn(bench);
@@ -332,35 +342,40 @@ describe('with the scope', () => {
   test.each([['Digital', 'd-clk', 'd-g1', 1e7], ['Digital', 'd-data', 'd-g3', 0], ['Digital', 'd-flag', 'd-g4', 1e6], ['Power', 'p-sw', 'p-g2', 1e5], ['Mystery', 'm-a', 'm-g1', 3200], ['Mystery', 'm-b', 'm-g2', 2e4], ['Mystery', 'm-c', 'm-g3', 2.5e5], ['Mystery', 'm-d', 'm-g4', 0]] as const)('Auto Scale finds %s %s', (board, tip, clip, freq) => {
     const { scope, tick } = run(benchWith(board, { tip, clip }), () => {});
     scope.press('scale');
-    const { scaled } = tick(0);
-    expect(scaled).toBeTruthy();
+    const scaled = settingsOf(tick(0).scaled);
     if (freq) {
-      expect(10 * scaled!.tdiv * freq).toBeGreaterThan(1.5);
-      expect(10 * scaled!.tdiv * freq).toBeLessThan(5.2);
+      expect(10 * scaled.tdiv * freq).toBeGreaterThan(1.5);
+      expect(10 * scaled.tdiv * freq).toBeLessThan(5.2);
     }
-    scope.set(scaled!, inputsFor(benchWith(board, { tip, clip }), scaled!.channels));
-    expect(tick(1).state).toBe('Trig’d');
+    scope.set(scaled, inputsFor(benchWith(board, { tip, clip }), scaled.channels));
+    expect(tick(1).state).toBe('Triggered');
   });
 
   test('ripple shows at 1x with AC coupling', () => {
     const bench = benchWith('Power', { tip: 'p-rail', spring: true, ten: false });
     const { scope, tick } = run(bench, (s) => { s.channels[0]!.coupling = 'AC'; });
     scope.press('scale');
-    const { scaled } = tick(0);
-    expect(scaled!.channels[0]!.scale).toBeLessThanOrEqual(0.02);
-    scope.set(scaled!, inputsFor(bench, scaled!.channels));
-    expect(tick(1).state).toBe('Trig’d');
+    const scaled = settingsOf(tick(0).scaled);
+    expect(scaled.channels[0]!.scale).toBeLessThanOrEqual(0.02);
+    scope.set(scaled, inputsFor(bench, scaled.channels));
+    expect(tick(1).state).toBe('Triggered');
+  });
+
+  test.each([['Power', 'p-rail', 'DC', 'steady'], ['Power', 'p-rail', 'AC', 'small'], ['Digital', 'd-g1', 'DC', 'none']] as const)('Auto Scale says why it cannot show %s %s with %s coupling', (board, tip, coupling, reason) => {
+    const { scope, tick } = run(benchWith(board, { tip, clip: BOARDS[board].find(({ name }) => name === 'GND 3')!.id }), (s) => { s.channels[0]!.coupling = coupling; });
+    scope.press('scale');
+    expect((tick(0).scaled as string[])[0]).toBe(reason);
   });
 
   // With DC coupling 0 V stays on the screen, so the ripple is smaller than the hysteresis.
-  test.each([['DC', 'Auto'], ['AC', 'Trig’d']] as const)('Auto Scale on the rectifier with %s coupling ends in %s', (coupling, state) => {
+  test.each([['DC', 'Auto'], ['AC', 'Triggered']] as const)('Auto Scale on the rectifier with %s coupling ends in %s', (coupling, state) => {
     const bench = benchWith('Power', { tip: 'p-rect', clip: 'p-g1' });
     const { scope, tick } = run(bench, (s) => { s.channels[0]!.coupling = coupling; });
     scope.press('scale');
-    const { scaled } = tick(0);
-    expect(10 * scaled!.tdiv * 120).toBeGreaterThan(1.5);
-    expect(10 * scaled!.tdiv * 120).toBeLessThan(5.2);
-    scope.set(scaled!, inputsFor(bench, scaled!.channels));
+    const scaled = settingsOf(tick(0).scaled);
+    expect(10 * scaled.tdiv * 120).toBeGreaterThan(1.5);
+    expect(10 * scaled.tdiv * 120).toBeLessThan(5.2);
+    scope.set(scaled, inputsFor(bench, scaled.channels));
     expect(tick(1).state).toBe(state);
   });
 });

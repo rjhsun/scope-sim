@@ -46,9 +46,15 @@ export const PARTS = {
   /** An isolated supply still leaks to earth. */
   leakResistance: 50e3,
   leakCapacitance: 1e-9,
+  /** Follows how fast the switch of a converter moves. The loop of a ground lead picks that up. */
+  fieldCapacitance: 1e-12,
+  fieldResistance: 1e3,
   /** Stray coupling from the mains wiring to an open tip. */
   pickup: 0.05e-12,
 } as const;
+
+/** Volts that each ground loop picks up for one volt of the field. A larger loop catches more. */
+const LOOP: Record<Ground, number> = { lead: 0.012, spring: 0.001, shared: 0.024, floating: 0 };
 
 /** What 60 Hz wiring adds. pickup reaches an open tip. float moves a board without a ground. */
 export const HUM: { pickup: Wave; float: Wave } = {
@@ -61,8 +67,9 @@ export const HUM: { pickup: Wave; float: Wave } = {
  * The voltage that the scope sees appears at the node `${name}.out`.
  * An open tip needs a source for `${name}.pickup`, and a floating board one for `${name}.float`.
  * back is the point where the ground wire ends.
+ * field is the node of a nearby switching field. It needs a ground wire that ends at gnd.
  */
-export function connect(net: Network, name: string, probe: Probe, ground: Ground, front: FrontEnd, tip?: string, back = 'gnd'): string {
+export function connect(net: Network, name: string, probe: Probe, ground: Ground, front: FrontEnd, tip?: string, back = 'gnd', field?: string): string {
   const node = (part: string) => `${name}.${part}`;
   const [hot, cable, input, shell, out] = [tip ?? node('tip'), node('cable'), node('input'), node('shell'), node('out')];
 
@@ -80,6 +87,10 @@ export function connect(net: Network, name: string, probe: Probe, ground: Ground
   const inside = front.coupling === 'AC' ? input : cable;
   net.resistor(inside, shell, PARTS.inputResistance).capacitor(inside, shell, PARTS.inputCapacitance);
 
+  if (field !== undefined && LOOP[ground] && back === 'gnd') {
+    back = node('loop');
+    net.amplifier(back, field, 'gnd', LOOP[ground]);
+  }
   if (ground === 'lead' || ground === 'spring') net.inductor(shell, back, PARTS[ground]);
   else {
     net.inductor(shell, node('earth'), PARTS.shield);

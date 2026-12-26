@@ -9,11 +9,11 @@ const symbol = (d: string): string => `<path class="symbol" d="${d}"/>`;
 const block = (x: number, y: number, w: number, h: number, name: string): string => `<rect class="part" x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>${words(x + w / 2, y + h / 2 + 4, name)}`;
 const earth = (x: number, y: number): string => symbol(`M${x - 8} ${y}h16m-13 4h10m-7 4h4`);
 /** Resistor centered on a point. */
-const resistor = (x: number, y: number, name: string): string => `${symbol(`M${x - 21} ${y}l3.500-7 7 14 7-14 7 14 7-14 7 14 3.500-7`)}${words(x, y - 12, name)}`;
+const resistor = (x: number, y: number, name: string): string => `${symbol(`M${x - 21} ${y}l3.500-7 7 14 7-14 7 14 7-14 7 14 3.500-7`)}${words(x, y - 12, name, 'value')}`;
 /** Parts that hang from a wire and end at ground. */
-const capacitor = (x: number, y: number, name: string): string => `${wire(`M${x} ${y}v14m0 6v12`)}${symbol(`M${x - 9} ${y + 14}h18m-18 6h18`)}${earth(x, y + 32)}${words(x + 13, y + 38, name, 'left')}`;
-const hangingResistor = (x: number, y: number, name: string): string => `${wire(`M${x} ${y}v6`)}${symbol(`M${x} ${y + 6}l7 3-14 6 14 6-14 6 14 6-7 3v4`)}${earth(x, y + 40)}${words(x + 14, y + 26, name, 'left')}`;
-const inductor = (x: number, y: number, name: string): string => `${symbol(`M${x - 24} ${y}a8 8 0 0 1 16 0a8 8 0 0 1 16 0a8 8 0 0 1 16 0`)}${words(x, y - 14, name)}`;
+const capacitor = (x: number, y: number, name: string): string => `${wire(`M${x} ${y}v14m0 6v12`)}${symbol(`M${x - 9} ${y + 14}h18m-18 6h18`)}${earth(x, y + 32)}${words(x + 13, y + 38, name, 'left value')}`;
+const hangingResistor = (x: number, y: number, name: string): string => `${wire(`M${x} ${y}v6`)}${symbol(`M${x} ${y + 6}l7 3-14 6 14 6-14 6 14 6-7 3v4`)}${earth(x, y + 40)}${words(x + 14, y + 26, name, 'left value')}`;
+const inductor = (x: number, y: number, name: string): string => `${symbol(`M${x - 24} ${y}a8 8 0 0 1 16 0a8 8 0 0 1 16 0a8 8 0 0 1 16 0`)}${words(x, y - 14, name, 'value')}`;
 
 /** Where the push button sits on the Digital board. */
 export const BUTTON = { x: 526, y: 100 };

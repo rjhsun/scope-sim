@@ -97,7 +97,7 @@ export const defaults = (): Settings => ({
   math: { op: 'Off', a: 0, b: 1, scale: 1, pos: 0, span: 0, center: 0, db: 10, top: 20, window: 'Hann' },
   measures: [],
   cursors: { on: false, source: 0, x: [-2.5e-4, 2.5e-4], y: [-2, 2] },
-  display: { trace: 80, grid: 35 },
+  display: { trace: 80, grid: 50 },
 });
 
 /** Math also takes samples of its sources while their traces are off. */

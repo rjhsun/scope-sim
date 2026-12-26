@@ -2,7 +2,7 @@ import { clamp, reading, si, step125 } from '../number';
 import { MEASURES, isPaired } from '../scope/measure';
 import type { MeasureType } from '../scope/measure';
 import { PULSE_LIMITS, SHORTEST_HOLDOFF } from '../scope/settings';
-import { WINDOWS, clampCenter, spanOf, turnSpan } from '../scope/spectrum';
+import { WINDOWS, clampCenter, spanOf, startSpan, turnSpan } from '../scope/spectrum';
 import type { WindowName } from '../scope/spectrum';
 import { cursorAxes, fetchCursor, inHertz, mathUnit, placeCursors } from './cursors';
 import { $, el, key, refresh, toast, watch } from './dom';
@@ -65,6 +65,8 @@ const KEYS = 6;
 /** Build the softkeys and the Entry knob. The result opens a menu. */
 export function buildMenus(state: PanelState, changed: () => void): (menu: Menu) => void {
   const pop = $('pop');
+  /** What had the focus before the list took it. */
+  let origin: HTMLElement | null = null;
   /** The softkey that Entry adjusts. */
   let active: number | null = null;
   let page = 0;
@@ -151,6 +153,7 @@ export function buildMenus(state: PanelState, changed: () => void): (menu: Menu)
         followed(then(field('Function', math, 'op', ['Off', 'A + B', 'A − B', 'A × B', 'FFT']), () => {
           const [a, b] = [shownVolts(settings, math.a), shownVolts(settings, math.b)];
           Object.assign(math, { pos: 0, scale: clamp(math.op === 'A × B' ? a * b : a, ...MATH_LIMITS) });
+          if (math.op === 'FFT' && !math.span) startSpan(math, state.rate, settings.tdiv);
         }), () => cursors.source === 4),
         field(math.op === 'FFT' ? 'Source' : 'Source A', math, 'a', [0, 1, 2, 3], CHANNELS),
         ...(math.op === 'FFT' ? [
@@ -186,14 +189,19 @@ export function buildMenus(state: PanelState, changed: () => void): (menu: Menu)
     return [...shown, { label: 'More', text: () => `${page + 1} of ${pages}`, press: () => { page++; active = null; hide(); } }];
   }
 
-  const hide = () => { pop.hidden = true; };
+  const hide = () => {
+    const held = pop.contains(document.activeElement);
+    pop.hidden = true;
+    if (held) origin?.focus({ preventScroll: true });
+    origin = null;
+  };
   /** Show the choices of a softkey. Without a time limit the list stays until a choice or a press elsewhere. */
   const show = (index: number, limit = 0) => {
     clearTimeout(timer);
     const item = keys()[index];
     if (!isChoice(item) || item.names.length < 3) return hide();
     pop.replaceChildren(...item.names.map((name, i) => {
-      const button = el('button', { type: 'button', textContent: name, className: i === item.index() ? 'on' : '', tabIndex: -1 });
+      const button = el('button', { type: 'button', role: 'menuitemradio', ariaChecked: String(i === item.index()), textContent: name, className: i === item.index() ? 'on' : '', tabIndex: -1 });
       button.addEventListener('click', () => { item.pick(i); hide(); changed(); refresh(); });
       return button;
     }));
@@ -202,6 +210,21 @@ export function buildMenus(state: PanelState, changed: () => void): (menu: Menu)
     pop.style.left = `${Math.min(12 + index * 83.8, 512 - pop.offsetWidth)}px`;
     if (limit) timer = window.setTimeout(hide, limit);
   };
+  /** Let the arrow keys move through the open list. */
+  const enter = () => {
+    if (pop.hidden) return;
+    if (document.activeElement instanceof HTMLElement && !pop.contains(document.activeElement)) origin ??= document.activeElement;
+    pop.querySelector<HTMLElement>('.on')?.focus({ preventScroll: true });
+  };
+  pop.addEventListener('keydown', (event) => {
+    // The browser then moves on from the softkey.
+    if (event.key === 'Tab') { hide(); return; }
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    const all = [...pop.querySelectorAll('button')];
+    all[(all.findIndex((each) => each === document.activeElement) + step + all.length) % all.length]!.focus({ preventScroll: true });
+    event.preventDefault();
+  });
 
   const press = (index: number) => {
     const item = keys()[index];
@@ -211,9 +234,12 @@ export function buildMenus(state: PanelState, changed: () => void): (menu: Menu)
       item.press();
     } else if (isChoice(item)) {
       // The first press opens a longer list, and the next ones step through it.
+      const back = pop.contains(document.activeElement) ? origin : null;
       if (item.names.length < 3 || (active === index && !pop.hidden)) item.pick((item.index() + 1) % item.names.length);
       active = index;
       show(index);
+      origin = back;
+      enter();
     } else {
       active = index;
       hide();
@@ -256,17 +282,25 @@ export function buildMenus(state: PanelState, changed: () => void): (menu: Menu)
       label.disabled = !item;
       name.textContent = item?.label ?? '';
       value.textContent = item ? textOf(item) : '';
+      soft.tabIndex = item ? 0 : -1;
+      soft.ariaDisabled = String(!item);
       soft.ariaLabel = item ? `${menuName(state.menu)} ${item.label}, ${textOf(item)}` : `Softkey ${i + 1}, unused`;
     });
   });
   document.addEventListener('pointerdown', ({ target }) => {
     if (!(target instanceof Element && target.closest('#pop, #soft-keys, #soft-labels, #g-entry'))) hide();
   });
-  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hide(); });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') hide();
+    // The number keys press the softkeys, except while a field takes numbers.
+    const { target } = event;
+    if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]') || (target instanceof Element && target.matches('input, select, textarea'))) return;
+    if (/^[1-6]$/.test(event.key) && !event.repeat) { press(Number(event.key) - 1); refresh(); }
+  });
 
   const slow = () => { const item = keys()[active ?? 0]; return isChoice(item) || Boolean(item && 'slow' in item && item.slow); };
   $('g-entry').append(knob({
-    name: 'Entry', size: 46, color: '#7fb0ff', quick: true, list: slow, turn,
+    name: 'Entry', size: 46, color: 'light-dark(#4b535d, #e3e8ee)', quick: true, list: slow, turn,
     push: () => {
       hide();
       const item = active === null ? undefined : keys()[active];
@@ -275,5 +309,12 @@ export function buildMenus(state: PanelState, changed: () => void): (menu: Menu)
     text: () => { const item = keys()[active ?? 0]; return item ? `${item.label}, ${textOf(item)}` : ''; },
   }));
 
-  return (menu) => { state.menu = menu; active = null; page = 0; hide(); };
+  return (menu) => {
+    // A new readout starts with the channel that was pressed last.
+    if (typeof menu === 'number' && menu !== next.source) Object.assign(next, { source: menu, to: menu ? 0 : 1 });
+    Object.assign(state, { menu });
+    active = null;
+    page = 0;
+    hide();
+  };
 }

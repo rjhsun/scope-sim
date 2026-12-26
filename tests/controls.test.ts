@@ -8,7 +8,7 @@ import { defaults } from '../src/scope/settings';
 import { extremes } from '../src/scope/trigger';
 import { instant, later } from '../src/signals/time';
 import { levels, pulses, sine, steady, sum, triangle } from '../src/signals/wave';
-import { Lab, at, plain, range, wired } from './lab';
+import { Lab, at, plain, range, wired, settingsOf } from './lab';
 
 const now = instant(50);
 const generator: Generator = { shape: 'sine', freq: 1000, ampl: 2, offset: 0, duty: 0.2 };
@@ -68,7 +68,7 @@ describe('trigger coupling', () => {
   test('LF reject triggers on a small fast signal that rides on a large slow one', () => {
     const lab = new Lab(join(plain(sine(3, 60)), plain(sine(0.5, 1e6))), (s) => { s.tdiv = 2e-7; s.trigger.mode = 'Normal'; s.channels[0]!.scale = 1; });
     lab.change((s) => { s.trigger.coupling = 'LF reject'; });
-    expect(lab.run(1).state).toBe('Trig’d');
+    expect(lab.run(1).state).toBe('Triggered');
     for (const trace of lab.traces) expect(at(trace, 0.5 + 0.125) - at(trace, 0.5 - 0.125)).toBeCloseTo(1, 0);
   });
 });
@@ -101,7 +101,7 @@ describe('invert', () => {
   test('inverted input triggers on the edge that the screen shows', () => {
     const [signal] = inputsFor(wired(generator), defaults().channels.map((channel) => ({ ...channel, invert: true })));
     const lab = new Lab(signal!, (s) => { Object.assign(s.channels[0]!, { invert: true, scale: 0.05 }); });
-    expect(lab.run(1).state).toBe('Trig’d');
+    expect(lab.run(1).state).toBe('Triggered');
     expect(at(lab.traces[0]!, 0.6)).toBeGreaterThan(1);
   });
 });
@@ -109,7 +109,7 @@ describe('invert', () => {
 test('a long holdoff still counts as triggered', () => {
   const lab = new Lab(plain(sine(2, 1000)), (s) => { s.trigger.holdoff = 1; });
   lab.run(2);
-  for (let i = 0; i < 30; i++) expect(lab.run(0.1).state).toBe('Trig’d');
+  for (let i = 0; i < 30; i++) expect(lab.run(0.1).state).toBe('Triggered');
 });
 
 describe('Auto Scale', () => {
@@ -122,20 +122,19 @@ describe('Auto Scale', () => {
     const lab = new Lab(inputs[0]!, (s) => { s.delay = 1e-3; s.channels[0]!.scale = 5; s.channels[0]!.pos = 3; });
     lab.scope.press('stop');
     lab.scope.press('scale');
-    const { scaled } = lab.run(0.03);
-    expect(scaled).toBeTruthy();
-    lab.settings = scaled!;
+    const scaled = settingsOf(lab.run(0.03).scaled);
+    lab.settings = scaled;
     // Two to five cycles fit across the screen.
-    const cycles = 10 * scaled!.tdiv * freq;
+    const cycles = 10 * scaled.tdiv * freq;
     expect(cycles).toBeGreaterThan(freq > 2 ? 1.99 : 1.5);
     expect(cycles).toBeLessThan(5.01);
-    expect(lab.run(Math.max(1, 30 * scaled!.tdiv)).state).toBe('Trig’d');
+    expect(lab.run(Math.max(1, 30 * scaled.tdiv)).state).toBe('Triggered');
     expect(lab.frame.mode).toBe('run');
     for (const { low, high } of lab.traces) {
       expect(Math.min(...low)).toBeGreaterThan(-4);
       expect(Math.max(...(high ?? low))).toBeLessThan(4);
     }
-    expect(Math.abs(scaled!.channels[0]!.pos)).toBeLessThanOrEqual(4);
+    expect(Math.abs(scaled.channels[0]!.pos)).toBeLessThanOrEqual(4);
     if (Math.abs(offset) < ampl) expect(range(lab.traces[0]!)).toBeGreaterThan(1.9);
   });
 
@@ -145,21 +144,21 @@ describe('Auto Scale', () => {
       settings.channels[0]!.coupling = coupling;
       const lab = new Lab(inputsFor(wired({ shape: 'square', freq: 333, ampl: 0.4, offset: 5, duty: 0.2 }), settings.channels)[0]!);
       lab.scope.press('scale');
-      lab.settings = lab.run(0.03).scaled!;
+      lab.settings = settingsOf(lab.run(0.03).scaled);
       lab.run(1);
       return { state: lab.frame.state, height: range(lab.traces[0]!) };
     };
     // Keeping 0 V on the screen leaves the ripple too small for the trigger, as on a real scope.
     expect(scale('DC').state).toBe('Auto');
     expect(scale('DC').height).toBeLessThan(0.6);
-    expect(scale('AC').state).toBe('Trig’d');
+    expect(scale('AC').state).toBe('Triggered');
     expect(scale('AC').height).toBeGreaterThan(2);
   });
 
   test('shows every channel with a signal, keeps the coupling and skips open probes', () => {
     const settings = defaults();
     Object.assign(settings.channels[0]!, { coupling: 'AC', limit: true, ratio: 10 });
-    const scaled = autoScale(settings, inputsFor(wired(generator), settings.channels), now)!;
+    const scaled = settingsOf(autoScale(settings, inputsFor(wired(generator), settings.channels), now));
     expect(scaled.channels.map(({ on }) => on)).toEqual([true, true, false, false]);
     expect(scaled.channels[0]).toMatchObject({ coupling: 'AC', limit: true, ratio: 10 });
     expect(scaled.channels[0]!.pos).toBeGreaterThan(1);
@@ -172,7 +171,7 @@ describe('Auto Scale', () => {
     lab.run(1);
     lab.scope.press('stop');
     lab.scope.press('scale');
-    expect(lab.run(0.03)).toMatchObject({ scaled: null, mode: 'stop' });
+    expect(lab.run(0.03)).toMatchObject({ scaled: expect.any(Array), mode: 'stop' });
     expect(lab.run(0.03).scaled).toBeUndefined();
   });
 });

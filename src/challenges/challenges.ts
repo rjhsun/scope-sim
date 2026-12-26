@@ -5,10 +5,11 @@ import { BOUNCES } from '../bench/circuits';
 import { inputsFor } from '../bench/inputs';
 import type { Unknowns } from '../bench/unknowns';
 import { si } from '../number';
+import { SHORTEST_HOLDOFF } from '../scope/settings';
 import type { Settings } from '../scope/settings';
 import { extremes } from '../scope/trigger';
 import { instant } from '../signals/time';
-import { FLAT, show } from './judge';
+import { FLAT } from './judge';
 import type { Field, Verdict } from './judge';
 
 export type Random = () => number;
@@ -67,13 +68,14 @@ export const CHALLENGES: readonly Challenge[] = [
     draw: (random) => {
       const trims = Array.from({ length: 5 }, () => pick(random, [-1, 1]) * (0.12 + Math.round(random() * 16) / 100));
       return {
-        text: 'Connect probe 1 to the 1 kHz terminal of the scope. Trim it at 10x until the square wave has flat tops.',
+        text: 'Connect probe 1 to the 1 kHz terminal of the scope and leave its switch at 10x. Turn the brass screw beside the switch until the square wave has flat tops.',
         fields: [],
         unknowns: {},
-        setup: 'Tip 1 on 1 kHz, clip 1 on the GND beside it, 100 mV/div on the probe scale, 200 µs/div. Turn the screw until the corners are square.',
+        setup: 'Tip 1 on 1 kHz, clip 1 on the GND beside it, 500 mV/div, 200 µs/div. Turn the screw until the corners are square.',
         prepare: (bench) => { trims.forEach((trim, i) => { bench.probes[i]!.trim = trim; }); },
         inspect: (bench) => {
-          const { ten, trim } = bench.probes[0]!;
+          const { tip, ten, trim } = bench.probes[0]!;
+          if (tip !== 'comp') return { good: false, text: 'Connect the tip of probe 1 to the 1 kHz terminal first.' };
           if (!ten) return { good: false, text: 'Set probe 1 to 10x. The screw has no effect at 1x.' };
           if (Math.abs(trim) <= FLAT) return { good: true, text: 'Correct.' };
           return { good: false, text: trim > 0 ? 'The corners still overshoot. Turn the screw down.' : 'The corners are still round. Turn the screw up.' };
@@ -98,7 +100,7 @@ export const CHALLENGES: readonly Challenge[] = [
           field('Peak to peak', 'V', ampl, { example: '500m', room: (shape === 'square' ? 0.12 : 0.08) * ampl, peaksAt: 'm-a', advice: 'Check the peak to peak voltage. Fill most of the screen, with AC coupling if needed.' }),
           field('Offset', 'V', offset, { example: '200m', room: 0.05 * Math.abs(offset) + 0.04 * ampl, steady: true, advice: 'Check the offset. Use DC coupling and read the mean.' }),
         ],
-        setup: 'Compensated 10x probe with its tip on A and its clip on a GND. Press Auto Scale. Measure frequency, peak to peak and mean. Fill the screen with AC coupling when the wave is small beside its offset.',
+        setup: 'Compensated 10x probe, tip on A, clip on a GND. Press Auto Scale. Measure frequency, peak to peak and mean. Use AC coupling to fill the screen with a small wave.',
       };
     },
   },
@@ -111,7 +113,7 @@ export const CHALLENGES: readonly Challenge[] = [
       return {
         text: 'Measure the peak to peak ripple on the 5 V rail. Turn on the 20 MHz limit.',
         unknowns,
-        fields: [field('Ripple', 'V', ripple, { example: '50m', room: 0.12 * ripple, peaksAt: 'p-rail', advice: 'Check the ripple. Use AC coupling and the smallest scale that fits. A 1x probe shows less noise.' })],
+        fields: [field('Ripple', 'V', ripple, { example: '50m', room: 0.12 * ripple, peaksAt: 'p-rail', advice: 'Check the ripple. Use AC coupling and the smallest scale that fits. A 1x probe shows less noise, and the ground spring picks up less of the switcher.' })],
         setup: '1x probe with the ground spring, AC coupling, 20 MHz limit on, 5 µs/div. Add averaging and measure peak to peak.',
       };
     },
@@ -125,7 +127,7 @@ export const CHALLENGES: readonly Challenge[] = [
         text: 'Measure the rise time of PWM.',
         unknowns: { rise },
         fields: [field('Rise time', 's', rise, { example: '50n', room: 0.07 * rise, advice: 'Check the rise time. Spread one rising edge over a few divisions. Time it from 10 to 90 percent.' })],
-        setup: 'Tip on PWM, 10x probe with the ground spring, rising edge at 1.65 V. Turn the time knob until the edge covers two divisions or more. Measure rise time.',
+        setup: 'Tip on PWM, 10x probe with the ground spring, 1 V/div, rising edge at 1.65 V. Turn the time knob until the edge covers two divisions or more. Measure rise time.',
       };
     },
   },
@@ -137,13 +139,13 @@ export const CHALLENGES: readonly Challenge[] = [
       const cutoff = 1 / (2 * Math.PI * 1600 * capacitor);
       const freq = Number((cutoff * 10 ** (random() * 0.8 - 0.35)).toPrecision(2));
       return {
-        text: 'Compare RC out with Input on the Filter board. Find the frequency where RC out falls to 71 percent of Input. Set the generator to a sine.',
+        text: 'Compare RC out with Input on the Filter board. Find the frequency where RC out falls to 71 percent of Input. Compensate both probes first. Push the Frequency knob for fine steps.',
         unknowns: { capacitor },
         fields: [
-          field('Cutoff', 'Hz', cutoff, { example: '1.5k', room: 0.08 * cutoff, advice: 'Check the cutoff. Compare the two readings at each frequency, because Input also changes a little.' }),
-          field(`Phase at ${si(freq, 'Hz', 2)}`, '°', (Math.atan(freq / cutoff) * 180) / Math.PI, { example: '30', room: 3, advice: 'Check the phase. Show two cycles of both channels.' }),
+          field('Cutoff', 'Hz', cutoff, { example: '1.5k', room: 0.08 * cutoff, trimmed: ['f-in', 'f-rc'], advice: 'Check the cutoff. Compare the two readings at each frequency, because Input also changes a little.' }),
+          field(`Phase at ${si(freq, 'Hz', 2)}`, '°', (Math.atan(freq / cutoff) * 180) / Math.PI, { example: '30', room: 3, trimmed: ['f-in', 'f-rc'], advice: 'Check the phase. Show two cycles of both channels.' }),
         ],
-        setup: 'CH1 on Input and CH2 on RC out, both at 10x and compensated. Measure AC RMS on both and phase from CH1 to CH2.',
+        setup: 'CH1 on Input and CH2 on RC out, both at 10x and compensated. Set the generator to a sine. Measure AC RMS on both and phase from CH1 to CH2.',
       };
     },
   },
@@ -156,7 +158,7 @@ export const CHALLENGES: readonly Challenge[] = [
         text: 'Data sends one burst every millisecond. Make it stand still. Then measure the time of one bit.',
         unknowns: { burst: { pattern, bitTime } },
         fields: [field('Bit time', 's', bitTime, { example: '10u', advice: 'Check the bit time. Measure the narrowest pulse in the burst.' })],
-        setup: 'Falling edge at 1.65 V, with a holdoff longer than the burst but shorter than 1 ms. Put cursors on the narrowest pulse.',
+        setup: '1 V/div, 50 µs/div, falling edge at 1.65 V. Set a holdoff longer than the burst and the screen, but shorter than 1 ms. Put cursors on the narrowest pulse.',
       };
     },
   },
@@ -169,7 +171,7 @@ export const CHALLENGES: readonly Challenge[] = [
         text: 'Catch one press of the red button. Measure how long the contacts bounce, from the first edge to the last.',
         unknowns: { bounce },
         fields: [field('Bounce time', 's', BOUNCES.at(-1)! * bounce, { example: '2m', advice: 'Check the bounce time. Start at the first falling edge and include every bounce.' })],
-        setup: 'Tip on Button and clip on a GND, falling edge at 1.5 V, 500 µs/div. Press Single, then the red button. Move the trigger point left and use cursors.',
+        setup: 'Tip on Button, clip on a GND, 1 V/div with 0 V near the bottom, falling edge at 1.5 V, 500 µs/div. Press Single, then the red button. Move the trigger point left and use cursors.',
       };
     },
   },
@@ -182,7 +184,7 @@ export const CHALLENGES: readonly Challenge[] = [
         text: 'Ready carries a short extra pulse once in 199 cycles. Measure its width.',
         unknowns: { glitch },
         fields: [field('Width', 's', glitch, { example: '50n', room: Math.max(0.05 * glitch, 2.5e-9), advice: 'Check the width. Trigger on pulses shorter than 200 ns and measure at half height.' })],
-        setup: 'Pulse width trigger, positive, shorter than 200 ns, at 1.65 V. Use Normal mode, 50 ns/div and the ground spring. Measure + Width.',
+        setup: '1 V/div. Pulse width trigger, positive, shorter than 200 ns, at 1.65 V. Use Normal mode, 50 ns/div and the ground spring. Measure + Width.',
       };
     },
   },
@@ -199,7 +201,7 @@ export const CHALLENGES: readonly Challenge[] = [
           field('Frequency', 'Hz', tones.small, { example: '1.5k', room: 0.02 * tones.small, advice: 'Check the frequency. Use a slow time scale for a sharp spectrum, and put a cursor on the smaller peak.' }),
           field('Below large', 'dB', tones.below, { example: '20', room: 1.5, advice: 'Check the level. Put one voltage cursor on each peak and read the difference.' }),
         ],
-        setup: 'FFT of the channel, 1 ms/div, 50 kHz span, flat top window. Put the cursors on the math trace.',
+        setup: 'FFT of the channel, 1 ms/div, 50 kHz span, flat top window. Turn the channel off for a clear view. Put the cursors on the math trace.',
       };
     },
   },
@@ -219,7 +221,8 @@ export const CHALLENGES: readonly Challenge[] = [
           Object.assign(settings, { tdiv: SLOW.tdiv, delay: 0, memory: 1e5 });
           settings.channels.forEach((channel, i) => { channel.on = i === 0; });
           Object.assign(settings.channels[0]!, { ratio: bench.probes[0]!.ten ? 10 : 1, scale: bench.probes[0]!.ten ? 0.05 : 0.5, pos: 0, coupling: 'DC', limit: false });
-          Object.assign(settings.trigger, { type: 'Edge', source: 0, level: 0, mode: 'Auto' });
+          Object.assign(settings.trigger, { type: 'Edge', source: 0, slope: 'Rising', level: 0, mode: 'Auto', coupling: 'DC', holdoff: SHORTEST_HOLDOFF });
+          Object.assign(settings.cursors, { on: false, source: 0 });
           Object.assign(settings.acquire, { mode: 'Sample' });
           settings.math.op = 'Off';
         },
@@ -227,6 +230,3 @@ export const CHALLENGES: readonly Challenge[] = [
     },
   },
 ];
-
-/** The true values and one good setup. */
-export const reveal = ({ fields, setup }: Task): string => [...fields.map((each) => `${each.label} ${show(each)}.`), setup].join(' ');

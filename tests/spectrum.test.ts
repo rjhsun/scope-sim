@@ -5,7 +5,7 @@ import type { Trace } from '../src/scope/record';
 import { Scope } from '../src/scope/scope';
 import { defaults, sampleRate } from '../src/scope/settings';
 import type { Settings } from '../src/scope/settings';
-import { levelsOf, spanOf, turnSpan } from '../src/scope/spectrum';
+import { levelsOf, spanOf, startSpan, turnSpan, widenSpan } from '../src/scope/spectrum';
 import { instant, later } from '../src/signals/time';
 import { sine, steady } from '../src/signals/wave';
 import { at, benchWith, plain } from './lab';
@@ -97,5 +97,22 @@ describe('FFT', () => {
     const { frame, settings } = look(plain(sine(1, 1e4)), () => {});
     expect(frame.mathless).toBe(false);
     expect(sampleRate({ ...settings, tdiv: 1e-6 })).toBe(1e9);
+  });
+
+  test('starts near the signal and widens with a faster time scale', () => {
+    const math = { ...defaults().math, op: 'FFT' as const, span: 0 };
+    startSpan(math, 1e8, 1e-4);
+    expect([math.span, math.center]).toEqual([5e4, 2.5e4]);
+    widenSpan(math, 1e8, 1e-3);
+    expect(math.span).toBe(5e4);
+    widenSpan(math, 1e9, 1e-5);
+    expect([math.span, math.center]).toEqual([5e5, 2.5e5]);
+    // A chosen center stays.
+    Object.assign(math, { span: 5e4, center: 1e6 });
+    widenSpan(math, 1e9, 1e-5);
+    expect([math.span, math.center]).toEqual([5e5, 1e6]);
+    // Everything shows when no smaller span is useful.
+    startSpan(math, 1e3, 1e-3);
+    expect(math.span).toBe(0);
   });
 });

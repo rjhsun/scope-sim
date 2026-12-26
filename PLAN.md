@@ -73,9 +73,11 @@ One key switches between Auto and Normal, and the active mode is lit. The screen
 
 Force works only while the scope runs. Run and Single both clear it. Line has no trigger level. EXT shows its level as a readout without a line, since its volts do not belong to a channel grid.
 
-Auto Scale, Default Setup and Reset Bench offer Undo for 8 seconds. Undo restores the scope settings and the picture of a stopped scope. Only Reset Bench also restores the bench. Withdraw the offer after the next change that Undo would discard. Reset Bench returns both the bench and the scope to the starting setup. Auto Scale leaves the coupling alone, because choosing AC is part of measuring ripple.
+Auto Scale, Default Setup and Reset Bench offer Undo for 8 seconds, by button or Ctrl+Z. Undo restores the scope settings and the picture of a stopped scope. Only Reset Bench also restores the bench. Withdraw the offer after the next change that Undo would discard. Reset Bench returns both the bench and the scope to the starting setup. Auto Scale leaves the coupling alone, because choosing AC is part of measuring ripple.
 
-Auto Scale turns on each channel that carries more than 10 mV peak to peak at the input. It keeps 0 V on the screen and shows two to five cycles. Small ripple on a high voltage, such as on the 5 V rail or the rectifier, then stays too small to trigger until the coupling is AC.
+Auto Scale turns on each channel that carries more than 10 mV peak to peak at the input. It keeps 0 V on the screen and shows two to five cycles. Small ripple on a high voltage, such as on the 5 V rail or the rectifier, then stays too small to trigger until the coupling is AC. When nothing can be scaled, a notice says whether the signal is too steady or too small. Open tips do not count.
+
+The number keys 1 to 6 press the softkeys. Arrow keys move through an open list, and Escape returns to the key that opened it.
 
 A menu with more than six settings uses its last softkey for the next page. A softkey list stays open until a choice, Escape or a press elsewhere. A cursor that is off the screen returns to the nearest edge when its softkey is pressed.
 
@@ -109,7 +111,8 @@ Keep the sample rate and length with each record. A stopped trace then shows the
 - Vertical scale in dBV
 - Peak readout with the cursors
 - Uses the samples on the screen, so a longer sweep tells closer tones apart
-- The smallest span is 50 lines wide, because a smaller one shows nothing new
+- The smallest span is 50 lines wide, because a smaller one shows nothing new. A new FFT starts there, and a faster time scale widens it
+- The channel traces dim while the FFT is on
 
 ### Turning knobs
 
@@ -169,6 +172,7 @@ Sync gives the EXT input a purpose, such as a stable trigger for a noisy signal.
 | Leave the tip open | Small mains hum |
 | Leave every ground off | The board floats and hum rides on the signal |
 | Use the long ground lead on a fast edge | Ringing near 100 MHz. The short spring removes most of it |
+| Use the long ground lead near the switcher | The loop picks up switching spikes, which the short spring mostly avoids. Ripple reads too high |
 | Clip to a supply point while another clip holds the board | The point shorts to earth through the scope. The board shuts down and names both clips. Press Reset board to continue |
 | Clip to a signal point while another clip holds the board | The point reads 0 V. The rest of the board keeps working |
 | Clip to a live point as the only clip | The point becomes the reference. The board floats, so its own ground reads below 0 V |
@@ -194,7 +198,7 @@ Each challenge draws random values, so answers cannot be reused. Enter readings 
 
 A challenge hides its values in the parts of a board. Its board opens by itself, and probes on another board go back to rest. The trimmers stay as they are, because an untrimmed probe is one of the traps. Only the alias challenge also sets up the scope and a probe. Reset Bench keeps the hidden values and starts the challenge over.
 
-Allow 5 percent error by default, and widen it where the display cannot resolve that much. Explain recognizable errors. An answer that is off by exactly 10 should point to the probe ratio. An answer that matches the aliased frequency should point to the sample rate. An answer that matches the reading of an untrimmed probe should point to compensation. Work that out from the trimmer on the probe in use.
+Allow 5 percent error by default, and widen it where the display cannot resolve that much. Explain recognizable errors. An answer that is off by exactly 10 should point to the probe ratio. An answer that matches the aliased frequency should point to the sample rate. An answer that matches the reading of an untrimmed probe should point to compensation. Work that out from the trimmer on the probe in use, or on both probes for the cutoff. An answer with the wrong SI prefix should name the right one. A hint clears once the answer or the bench changes.
 
 ## Layout
 
@@ -218,9 +222,9 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 
 This is the tall layout, which fits 1024 by 768 without scrolling. The wide layout keeps the scope as it is. The board moves under the screen, the probes hang beside it, and the challenge and generator cards stack on the right. It fits 1280 by 660.
 
-Keep the scope screen dark in both page themes. Show a short notice when the controls would shrink below 85 percent.
+Keep the scope screen dark in both page themes. Help lists only the controls and grows with the scope on large windows. Show a short notice when the controls would shrink below 85 percent.
 
-The top line of the screen holds the scale, coupling, probe ratio, bandwidth limit and invert setting of each channel. The line above the softkeys names the open menu. Label every readout with its channel number, so color is never the only cue. Keep a hidden text version of the screen for screen readers.
+The top line of the screen holds the scale, coupling, probe ratio, bandwidth limit and invert setting of each channel. The line above the softkeys names the open menu and holds the notices, so they never cover a trace. The trigger state reads Triggered, Auto, Wait or Stop. Cursors are near white, so they never pass for a channel. Label every readout with its channel number, so color is never the only cue. Keep a hidden text version of the screen for screen readers.
 
 Use the same channel color for the trace, knobs, button, probe and readouts.
 

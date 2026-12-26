@@ -14,16 +14,20 @@ export const COLORS = ['#ffd83d', '#55e070', '#55aeff', '#ff76ad', '#c5cbd4'] as
 export const SOURCES = ['CH1', 'CH2', 'CH3', 'CH4', 'EXT', 'Line'] as const;
 const MATH_COLOR = '#c9a2ff';
 const TRIGGER_COLOR = '#ffb25e';
-const CURSOR_COLOR = '#ffb25e';
+/** No channel, trigger or math color, so a cursor never passes for one of them. */
+const CURSOR_COLOR = '#f2f5f8';
+/** Brightness of the channels behind a spectrum. */
+const BEHIND = 0.45;
 const DOUBT_COLOR = '#ff9d6b';
 /** Short names for the side bar. */
 const SHORT: Partial<Record<MeasureType, string>> = {
   'Peak to peak': 'Pk‑Pk', Maximum: 'Max', Minimum: 'Min', Amplitude: 'Ampl', 'DC RMS': 'RMS', Overshoot: 'Over', Frequency: 'Freq', 'Duty cycle': 'Duty', 'Rise time': 'Rise', 'Fall time': 'Fall',
 };
 
+const LABEL = '11.500px system-ui';
 const SCREEN = { w: 500, h: 316 };
 const GRID = { x: 20, y: 30, w: 356, h: 272 };
-const STATE_COLORS: Record<State, string> = { Stop: '#ff8b80', Wait: '#ffd83d', Auto: '#ffd83d', 'Trig’d': '#6fe58a' };
+const STATE_COLORS: Record<State, string> = { Stop: '#ff8b80', Wait: '#ffd83d', Auto: '#ffd83d', Triggered: '#6fe58a' };
 
 const toY = (divisions: number) => GRID.y + GRID.h / 2 - divisions * (GRID.h / 8);
 
@@ -50,7 +54,7 @@ export function draw(canvas: HTMLCanvasElement, density: number, { settings, fra
   g.globalAlpha = 1;
   g.fillStyle = '#000';
   g.fillRect(0, 0, SCREEN.w, SCREEN.h);
-  drawGrid(g, display.grid / 35);
+  drawGrid(g, display.grid / 50);
 
   g.save();
   g.beginPath();
@@ -60,7 +64,7 @@ export function draw(canvas: HTMLCanvasElement, density: number, { settings, fra
   const layer = ({ channel }: Trace) => (channel === 4 ? 2 : Number(channel === selected));
   for (const trace of [...traces].sort((a, b) => layer(a) - layer(b))) {
     g.strokeStyle = trace.channel === 4 ? MATH_COLOR : COLORS[trace.channel]!;
-    drawTrace(g, trace, (display.trace / 100) * (frame.sweeps > 1 && trace.channel < 4 ? 0.62 : 1));
+    drawTrace(g, trace, (display.trace / 100) * (frame.sweeps > 1 && trace.channel < 4 ? 0.62 : 1) * (math.op === 'FFT' && trace.channel < 4 ? BEHIND : 1));
   }
   g.globalAlpha = 1;
   if (math.op === 'FFT' && !frame.mathless) labelSpectrum(g, settings, frame.rate);
@@ -93,7 +97,10 @@ export function draw(canvas: HTMLCanvasElement, density: number, { settings, fra
   g.beginPath(); g.moveTo(mark - 5, GRID.y - 1); g.lineTo(mark + 5, GRID.y - 1); g.lineTo(mark, GRID.y + 7); g.fill();
   if (source?.on) {
     const y = clamp(triggerY, GRID.y, GRID.y + GRID.h);
-    g.beginPath(); g.moveTo(GRID.x + GRID.w + 8, y - 5); g.lineTo(GRID.x + GRID.w, y); g.lineTo(GRID.x + GRID.w + 8, y + 5); g.fill();
+    const edge = GRID.x + GRID.w;
+    g.beginPath(); g.moveTo(edge + 9.5, y - 6); g.lineTo(edge + 4, y - 6); g.lineTo(edge, y); g.lineTo(edge + 4, y + 6); g.lineTo(edge + 9.5, y + 6); g.fill();
+    g.fillStyle = '#000'; g.font = '700 9px system-ui';
+    g.fillText('T', edge + 5.5, y + 0.5);
   }
 
   drawTopBand(g, settings, frame.state, menu);
@@ -104,12 +111,12 @@ export function draw(canvas: HTMLCanvasElement, density: number, { settings, fra
 function drawGrid(g: CanvasRenderingContext2D, brightness: number): void {
   const middle = GRID.x + GRID.w / 2;
   const lines = (alpha: number, path: () => void) => { g.strokeStyle = `rgba(165,180,200,${alpha * brightness})`; g.beginPath(); path(); g.stroke(); };
-  g.lineWidth = 0.7;
-  lines(0.27, () => {
+  g.lineWidth = 1;
+  lines(0.42, () => {
     for (let i = 0; i <= 10; i++) { const x = GRID.x + (i * GRID.w) / 10; g.moveTo(x, GRID.y); g.lineTo(x, GRID.y + GRID.h); }
     for (let i = 0; i <= 8; i++) { const y = GRID.y + (i * GRID.h) / 8; g.moveTo(GRID.x, y); g.lineTo(GRID.x + GRID.w, y); }
   });
-  lines(0.55, () => {
+  lines(0.7, () => {
     g.rect(GRID.x, GRID.y, GRID.w, GRID.h);
     g.moveTo(GRID.x, toY(0)); g.lineTo(GRID.x + GRID.w, toY(0)); g.moveTo(middle, GRID.y); g.lineTo(middle, GRID.y + GRID.h);
     for (let i = 0; i <= 50; i++) { const x = GRID.x + (i * GRID.w) / 50; g.moveTo(x, toY(0) - 2.5); g.lineTo(x, toY(0) + 2.5); }
@@ -137,7 +144,7 @@ function plate(g: CanvasRenderingContext2D, text: string, x: number, y: number):
   const ink = g.fillStyle;
   const { width } = g.measureText(text);
   g.fillStyle = 'rgba(5,7,10,0.75)';
-  g.fillRect(g.textAlign === 'right' ? x - width - 2 : x - 2, g.textBaseline === 'middle' ? y - 7 : y - 10, width + 4, 13);
+  g.fillRect(g.textAlign === 'right' ? x - width - 2 : x - 2, g.textBaseline === 'middle' ? y - 7.5 : y - 11, width + 4, 14.5);
   g.fillStyle = ink;
   g.fillText(text, x, y);
 }
@@ -145,7 +152,7 @@ function plate(g: CanvasRenderingContext2D, text: string, x: number, y: number):
 /** The time and voltage readouts do not apply to a spectrum, so its edges carry their own. */
 function labelSpectrum(g: CanvasRenderingContext2D, { math }: Settings, rate: number): void {
   const { low, high } = spanOf(math, rate);
-  g.fillStyle = MATH_COLOR; g.font = '10px system-ui'; g.textBaseline = 'middle';
+  g.fillStyle = MATH_COLOR; g.font = LABEL; g.textBaseline = 'middle';
   g.textAlign = 'left';
   plate(g, reading(math.top, 'dBV'), GRID.x + 4, GRID.y + 9);
   plate(g, si(low, 'Hz'), GRID.x + 4, GRID.y + GRID.h - 8);
@@ -159,7 +166,7 @@ function drawCursors(g: CanvasRenderingContext2D, settings: Settings, rate: numb
   const axes = cursorAxes(settings, rate);
   g.strokeStyle = g.fillStyle = CURSOR_COLOR;
   g.lineWidth = 1.2;
-  g.font = '10px system-ui'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.font = LABEL; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   const line = (i: number, x1: number, y1: number, x2: number, y2: number) => {
     // The second cursor of each pair has shorter dashes.
     g.setLineDash(i ? [2, 3] : [6, 3]);
@@ -173,7 +180,7 @@ function drawCursors(g: CanvasRenderingContext2D, settings: Settings, rate: numb
   y.forEach((value, i) => {
     const at = toY(axes.y.place(value));
     line(i, GRID.x, at, GRID.x + GRID.w, at);
-    plate(g, `Y${i + 1}`, GRID.x + GRID.w - 16, at - 3);
+    plate(g, `Y${i + 1}`, GRID.x + GRID.w - 18, at - 4);
   });
   g.setLineDash([]);
 }
@@ -191,7 +198,7 @@ function drawHeading(g: CanvasRenderingContext2D, { channels }: Settings, menu: 
 }
 
 function drawTopBand(g: CanvasRenderingContext2D, settings: Settings, state: State, menu: Menu): void {
-  const small = '10.500px system-ui';
+  const small = LABEL;
   const bold = '600 12.500px system-ui';
   g.textAlign = 'left';
   settings.channels.forEach(({ on, coupling, ratio, limit, invert }, i) => {
@@ -209,7 +216,15 @@ function drawTopBand(g: CanvasRenderingContext2D, settings: Settings, state: Sta
     g.fillStyle = on ? COLORS[i]! : '#8a94a1';
     if (on) g.fillText(`${si(shownVolts(settings, i), 'V')}/`, x + 18, 9.5, 51);
     g.font = small;
-    g.fillText(on ? `${coupling} ${ratio}x${limit ? ' BW' : ''}${invert ? ' Inv' : ''}` : 'Off', x + 3, 22, 66);
+    if (!on) { g.fillText('Off', x + 3, 22); return; }
+    // The ratio stands out, because a wrong one is the most common mistake.
+    let at = x + 3;
+    for (const [text, ink] of [[coupling, COLORS[i]!], [`${ratio}x`, '#fff'], [limit ? 'B' : '', COLORS[i]!], [invert ? 'Inv' : '', COLORS[i]!]] as const) {
+      if (!text) continue;
+      g.fillStyle = ink;
+      g.fillText(text, at, 22);
+      at += g.measureText(text).width + 3.5;
+    }
   });
   g.fillStyle = '#fff'; g.font = bold;
   g.fillText(`${si(settings.tdiv, 's')}/`, 298, 9.5, 58);
@@ -302,7 +317,7 @@ function drawSideBar(g: CanvasRenderingContext2D, settings: Settings, { rate, re
 /** The screen in words, for screen readers. */
 export function describe(settings: Settings, { state, rate, readings }: Frame): string {
   const { channels, trigger, tdiv, cursors, measures } = settings;
-  const parts = [{ Stop: 'Stopped', Wait: 'Waiting for a trigger', Auto: 'Not triggered', 'Trig’d': 'Triggered' }[state], `${si(tdiv, 's')} per division`];
+  const parts = [{ Stop: 'Stopped', Wait: 'Waiting for a trigger', Auto: 'Not triggered', Triggered: 'Triggered' }[state], `${si(tdiv, 's')} per division`];
   channels.forEach(({ on, coupling, ratio, limit, invert }, i) => {
     if (on) parts.push(`Channel ${i + 1} at ${si(shownVolts(settings, i), 'V')} per division, ${coupling} coupling, ${ratio}x probe${limit ? ', 20 MHz limit' : ''}${invert ? ', inverted' : ''}`);
   });

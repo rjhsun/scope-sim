@@ -4,6 +4,7 @@ import { clamp } from '../number';
 import { between, later } from '../signals/time';
 import type { Instant } from '../signals/time';
 import { autoScale } from './autoscale';
+import type { NoSignal } from './autoscale';
 import { couple } from './coupling';
 import { readings } from './measure';
 import type { Reading } from './measure';
@@ -22,7 +23,7 @@ export type Mode = 'run' | 'single' | 'stop';
  * restore brings back the picture from before the last scale or reset.
  */
 export type Command = 'run' | 'stop' | 'single' | 'force' | 'middle' | 'scale' | 'reset' | 'restore';
-export type State = 'Stop' | 'Wait' | 'Auto' | 'Trig’d';
+export type State = 'Stop' | 'Wait' | 'Auto' | 'Triggered';
 
 export interface Frame {
   state: State;
@@ -39,8 +40,8 @@ export interface Frame {
   mathless: boolean;
   /** The middle of the trigger signal, after the command that asks for it. */
   middle?: number;
-  /** The settings that Auto Scale found, or null when it found no signal. */
-  scaled?: Settings | null;
+  /** The settings that Auto Scale found, or why each channel has none. */
+  scaled?: Settings | NoSignal[];
 }
 
 /** Hysteresis of the trigger, in divisions for a channel and in volts for EXT. */
@@ -76,7 +77,7 @@ export class Scope {
   private average: { key: string; inputs: Inputs; sweeps: number; means: (Float64Array | null)[] } | null = null;
   private count = 0;
   private middle: number | undefined;
-  private scaled: Settings | null | undefined;
+  private scaled: Settings | NoSignal[] | undefined;
   private kept: { mode: Mode; shown: Record[] } | null = null;
 
   constructor(private settings: Settings, private inputs: Inputs, private now: Instant) {
@@ -102,7 +103,7 @@ export class Scope {
       this.middle = (low + high) / 2;
     } else if (command === 'scale') {
       this.scaled = autoScale(this.settings, this.inputs, this.now);
-      if (!this.scaled) return;
+      if (Array.isArray(this.scaled)) return;
       this.keep();
       this.settings = this.scaled;
       this.enter('run');
@@ -316,7 +317,7 @@ export class Scope {
     if (this.mode === 'single') return 'Wait';
     const { tdiv, trigger } = this.settings;
     const recent = this.lastEdge && between(this.lastEdge, this.now) < Math.max(0.3, 2.5 * DIVISIONS.across * tdiv) + trigger.holdoff;
-    if (recent && this.shown.at(-1)?.triggered !== false) return 'Trig’d';
+    if (recent && this.shown.at(-1)?.triggered !== false) return 'Triggered';
     return trigger.mode === 'Auto' ? 'Auto' : 'Wait';
   }
 

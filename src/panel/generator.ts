@@ -19,7 +19,7 @@ export function buildGenerator(generator: Generator, changed: () => void): () =>
 
   const fine = { freq: false, ampl: false };
   const scaled = (name: 'freq' | 'ampl', low: number, high: number) => (n: number) => {
-    const near = fine[name] ? Number((generator[name] * 1.01 ** n).toPrecision(3)) : step125(generator[name], n);
+    const near = fine[name] ? Number((generator[name] * 1.01 ** n).toPrecision(3)) : step125(generator[name], Math.sign(n));
     generator[name] = clamp(near, low, high);
     changed();
   };
@@ -27,16 +27,17 @@ export function buildGenerator(generator: Generator, changed: () => void): () =>
     generator[name] = clamp(Math.round((generator[name] + n * size) * 100) / 100, low, high);
     changed();
   };
-  const row = (label: string, text: () => string, dial: HTMLElement, visible = () => true) => {
+  const row = (label: string, text: () => string, dial: HTMLElement, visible = () => true, isFine = () => false) => {
     const value = el('output');
-    const made = el('div', { className: 'setting' }, dial, label, value);
-    watch(() => { value.textContent = text(); made.hidden = !visible(); });
+    const note = el('small', {}, 'Fine steps');
+    const made = el('div', { className: 'setting' }, dial, el('span', {}, label, note), value);
+    watch(() => { value.textContent = text(); made.hidden = !visible(); note.hidden = !isFine(); });
     $('gen-settings').append(made);
   };
   const [freq, ampl] = [() => si(generator.freq, 'Hz'), () => `${si(generator.ampl, 'V')}pp`];
   const [offset, duty] = [() => si(generator.offset, 'V'), () => `${Math.round(generator.duty * 100)} %`];
-  row('Frequency', freq, knob({ name: 'Generator frequency', size: 28, turn: scaled('freq', 1, 25e6), push: () => { fine.freq = !fine.freq; }, fine: () => fine.freq, text: freq }));
-  row('Amplitude', ampl, knob({ name: 'Generator amplitude', size: 28, turn: scaled('ampl', 0.02, 10), push: () => { fine.ampl = !fine.ampl; }, fine: () => fine.ampl, text: ampl }));
+  row('Frequency', freq, knob({ name: 'Generator frequency', size: 28, turn: scaled('freq', 1, 25e6), push: () => { fine.freq = !fine.freq; }, fine: () => fine.freq, text: freq }), undefined, () => fine.freq);
+  row('Amplitude', ampl, knob({ name: 'Generator amplitude', size: 28, turn: scaled('ampl', 0.02, 10), push: () => { fine.ampl = !fine.ampl; }, fine: () => fine.ampl, text: ampl }), undefined, () => fine.ampl);
   row('Offset', offset, knob({ name: 'Generator offset', size: 28, travel: 6, quick: true, turn: stepped('offset', 0.05, -5, 5), push: () => { generator.offset = 0; changed(); }, text: offset }));
   // Only a pulse has a duty cycle to set.
   row('Duty', duty, knob({ name: 'Generator pulse duty cycle', size: 28, travel: 6, quick: true, turn: stepped('duty', 0.01, 0.05, 0.95), push: () => { generator.duty = 0.2; changed(); }, text: duty }), () => generator.shape === 'pulse');

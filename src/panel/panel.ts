@@ -1,6 +1,7 @@
 import { clamp, si, step125 } from '../number';
 import type { Command } from '../scope/scope';
-import { LIMITS } from '../scope/settings';
+import { LIMITS, sampleRate } from '../scope/settings';
+import { widenSpan } from '../scope/spectrum';
 import { $, el, key, toast, watch } from './dom';
 import { knob } from './knob';
 import { shownLevel, turnLevel } from './level';
@@ -28,6 +29,7 @@ export function buildPanel(state: PanelState, { changed, press, open, autoScale,
     turn: (n) => {
       const { tdiv } = settings();
       settings().tdiv = clamp(state.fine.time ? tdiv * 0.98 ** n : step125(tdiv, -n), ...LIMITS.tdiv);
+      widenSpan(settings().math, sampleRate(settings()), settings().tdiv);
       toast(`${si(settings().tdiv, 's')}/div`);
       changed();
     },

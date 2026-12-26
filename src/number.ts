@@ -4,6 +4,13 @@ const PREFIXES: [size: number, letter: string][] = [
   [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p'],
 ];
 
+const PREFIX_NAMES: Record<string, string> = { G: 'giga', M: 'mega', k: 'kilo', m: 'milli', µ: 'micro', n: 'nano', p: 'pico' };
+/** The prefix that a readout of this value carries, or null when it needs none. */
+export function prefixOf(value: number): { letter: string; name: string } | null {
+  const letter = PREFIXES.find(([size]) => Math.abs(value) >= size * 0.9995)?.[1] ?? 'p';
+  return letter ? { letter, name: PREFIX_NAMES[letter]! } : null;
+}
+
 /** A number with an SI prefix, as in 1.50 kHz. */
 export function si(value: number, unit: string, digits = 3): string {
   if (!Number.isFinite(value)) return '---';

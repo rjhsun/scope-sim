@@ -31,7 +31,7 @@ describe('pulse width trigger', () => {
     ['Negative', 'Longer', 9e-6, true], ['Negative', 'Shorter', 9e-6, false],
   ] as const)('%s pulses %s than %d s', (polarity, when, width, found) => {
     const { frame, traces } = run(wave, (s) => { Object.assign(s.trigger, { polarity, when, width }); });
-    expect(frame.state).toBe(found ? 'Trig’d' : 'Wait');
+    expect(frame.state).toBe(found ? 'Triggered' : 'Wait');
     // The end of the pulse sits at the trigger point.
     for (const trace of traces) expect(at(trace, 0.45) > 1.5).toBe(polarity === 'Positive');
   });
@@ -46,7 +46,7 @@ describe('pulse width trigger', () => {
   test('catches the rare glitch every time', () => {
     const inputs = inputsFor(benchWith('Digital', { tip: 'd-flag', clip: 'd-g4' }), defaults().channels);
     const { frame, traces } = run(inputs[0]!, (s) => { s.channels[0]!.scale = 0.1; Object.assign(s.trigger, { level: 0.165, width: 1e-7 }); });
-    expect(frame.state).toBe('Trig’d');
+    expect(frame.state).toBe('Triggered');
     expect(traces.length).toBeGreaterThan(10);
     // 40 ns before the end the line was still low.
     for (const trace of traces) {

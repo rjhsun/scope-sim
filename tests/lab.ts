@@ -32,6 +32,12 @@ export function benchWith(board: BoardName, ...probes: Partial<BenchProbe>[]): B
   return bench;
 }
 
+/** The settings that Auto Scale found. */
+export function settingsOf(scaled: Frame['scaled']): Settings {
+  if (!scaled || Array.isArray(scaled)) throw new Error(`Auto Scale found ${scaled}`);
+  return scaled;
+}
+
 /** A scope with one signal on CH1, and a clock that ticks like a screen. */
 export class Lab {
   time = instant(100);

@@ -15,6 +15,7 @@ import { describe, draw } from './panel/screen';
 import { coarse, snapshot } from './panel/state';
 import type { PanelState, Setup } from './panel/state';
 import { buildUndo } from './panel/undo';
+import type { NoSignal } from './scope/autoscale';
 import type { Trace } from './scope/record';
 import type { Command, Frame } from './scope/scope';
 import { defaults } from './scope/settings';
@@ -89,10 +90,15 @@ function autoScale(): void {
   commands.push('scale');
 }
 /** The scope looks for signals, so the new settings arrive with its next frame. */
-function finishAutoScale(scaled: Settings | null): void {
+function finishAutoScale(scaled: Settings | NoSignal[]): void {
   const saved = beforeScale;
   beforeScale = null;
-  if (!scaled || !saved) { toast('No signals found'); return; }
+  if (Array.isArray(scaled) || !saved) {
+    // An open tip only picks up hum, so its channel does not count.
+    const reason = Array.isArray(scaled) ? scaled.find((each, i) => each !== 'none' && bench.probes[i]!.tip !== null) : undefined;
+    toast(reason ? `Signal is too ${reason} for Auto Scale. Use the volts knob` : 'No signals found');
+    return;
+  }
   const { source } = scaled.trigger;
   Object.assign(state, { settings: scaled, mode: 'run', selected: source, fine: coarse() });
   openMenu(source);
@@ -126,6 +132,10 @@ const restartChallenge = buildChallenge({
       benchView.show(start.challenge.board);
       start.task.prepare?.(bench, state.settings);
       if (start.task.prepare) commands.push('run');
+    } else {
+      // The first steps start with probe 1 on the generator.
+      benchView.show('Filter');
+      Object.assign(bench.probes[0]!, { tip: 'f-in', clip: 'f-g1', spring: false });
     }
     changed();
     refresh();
@@ -146,6 +156,7 @@ function resetBench(): void {
 // ---------------------------------------------------------------- Page
 
 let scale = 1;
+const root = document.documentElement;
 
 /** Use the layout that gives larger controls. Prefer the tall one when they are close. */
 function fit(): void {
@@ -158,6 +169,7 @@ function fit(): void {
   const { w, h } = LAYOUTS[name];
   scale = scaleFor(LAYOUTS[name], box.width, box.height);
   setKnobScale(scale);
+  root.style.setProperty('--zoom', String(Math.max(1, scale)));
   $('stage').className = name;
   $('bench').setAttribute('viewBox', `0 0 ${w} ${h}`);
   Object.assign($('bench').style, { width: `${w}px`, height: `${h}px` });
@@ -171,7 +183,6 @@ function fit(): void {
 
 // The page follows the system theme until the key picks the other one.
 const THEME = 'scope-sim-theme';
-const root = document.documentElement;
 try { root.dataset.theme = localStorage.getItem(THEME) ?? 'system'; } catch { /* Storage can be off. */ }
 function switchTheme(): void {
   const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';

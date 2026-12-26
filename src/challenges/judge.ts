@@ -1,7 +1,7 @@
 import type { Bench } from '../bench/bench';
 import { inputsFor } from '../bench/inputs';
 import type { Front } from '../bench/inputs';
-import { reading } from '../number';
+import { prefixOf, reading } from '../number';
 import { extremes } from '../scope/trigger';
 import { instant } from '../signals/time';
 
@@ -19,6 +19,8 @@ export interface Field {
   options?: readonly string[];
   /** The point where a probe sees this peak to peak voltage. */
   peaksAt?: string;
+  /** Points whose probes must be compensated for this reading. */
+  trimmed?: readonly string[];
   /** Marks a voltage that AC coupling removes. */
   steady?: true;
 }
@@ -54,10 +56,15 @@ export const aliasOf = (freq: number, rate: number): number => Math.abs(freq - M
 export const FLAT = 0.03;
 
 const near = (value: number, goal: number, room: number) => Math.abs(value - goal) <= room;
+/** Factors of a missing or wrong prefix. */
+const PREFIX_SLIPS = [1e3, 1e6, 1e9, 1e12].flatMap((factor) => [factor, 1 / factor]);
+const probeName = (i: number) => (i < 4 ? `probe ${i + 1}` : 'the EXT probe');
+const upper = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 /** Explain an answer that is off for a reason that the bench or the numbers give away. */
 function explain(field: Field, value: number, { bench, fronts, rate }: Context): string {
-  const { truth, room, unit, label, advice, peaksAt, steady } = field;
+  const { truth, room, unit, label, advice, peaksAt, trimmed, steady } = field;
+  const name = label.toLowerCase();
   if (typeof truth === 'string') return advice;
   const share = room / Math.abs(truth);
   const off = (factor: number) => truth !== 0 && near(value / (truth * factor), 1, share);
@@ -65,12 +72,12 @@ function explain(field: Field, value: number, { bench, fronts, rate }: Context):
     if (off(10) || off(0.1)) return `${label} is off by 10. Match the Probe softkey to the switch on the probe.`;
     if (steady && near(value, 0, room / 2)) return 'AC coupling removes the offset. Use DC coupling and read the mean.';
     if (peaksAt) {
-      if (off(0.5)) return `${label} runs from the lowest to the highest point. The answer is half of that.`;
+      if (off(0.5)) return `This is half the ${name} value. Measure from the lowest point to the highest.`;
       const signals = inputsFor(bench, fronts);
       for (const [i, { tip, ten, trim }] of bench.probes.entries()) {
         if (tip !== peaksAt || !ten || Math.abs(trim) <= FLAT) continue;
         const [low, high] = extremes(signals[i]!, instant(0));
-        if (near(value, (high - low) * 10, room)) return `That matches the screen, but probe ${i < 4 ? i + 1 : 'EXT'} needs compensation. Trim it on the 1 kHz terminal first.`;
+        if (near(value, (high - low) * 10, room)) return `That matches the screen, but ${probeName(i)} needs compensation. Trim it on the 1 kHz terminal first.`;
       }
     }
   }
@@ -79,7 +86,15 @@ function explain(field: Field, value: number, { bench, fronts, rate }: Context):
     if (alias < truth && near(value, alias, 0.05 * alias)) return `That is an alias at ${reading(rate, 'Sa/s')}. Turn to a faster time scale until the frequency stops changing.`;
     if (near(value * truth, 1, share)) return 'That is the period. Divide 1 by it.';
   }
-  if (off(1000) || off(0.001) || off(1e6) || off(1e-6)) return `Check the prefix of ${label.toLowerCase()}.`;
+  if (unit === 'V' || unit === 'Hz' || unit === 's') {
+    if (PREFIX_SLIPS.some(off)) {
+      const prefix = prefixOf(truth);
+      return `Check the prefix of ${name}.${prefix ? ` Type ${prefix.letter === 'µ' ? 'u' : prefix.letter} for ${prefix.name}.` : ''}`;
+    }
+    if (unit === 'Hz' && PREFIX_SLIPS.some((slip) => near(value * truth * slip, 1, share))) return 'That is the period. Divide 1 by it and check the prefix.';
+  }
+  const bent = trimmed ? bench.probes.findIndex(({ tip, ten, trim }) => tip !== null && trimmed.includes(tip) && ten && Math.abs(trim) > FLAT) : -1;
+  if (bent >= 0) return `${upper(probeName(bent))} needs compensation. Trim it on the 1 kHz terminal first.`;
   return advice;
 }
 
