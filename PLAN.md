@@ -63,12 +63,12 @@ The sample rate falls when the memory cannot fill the screen at full speed. The 
 | Trigger | Level knob, Menu, Force. Push level for 50 percent |
 | Trigger menu | Edge or pulse width, source, slope or polarity, time limit, Auto or Normal mode, coupling, holdoff. EXT has its own 1x or 10x probe ratio |
 | Measure | Up to 4 readouts, added and cleared from softkeys. Delay and phase add a Source 2 |
-| Cursors | Two time and two voltage cursors on a channel or the math trace, with ΔX, 1/ΔX and ΔY. Each difference is the second cursor minus the first |
+| Cursors | Off, or two time and two voltage cursors on a channel or the math trace, with ΔX, 1/ΔX and ΔY. Each difference is the second cursor minus the first |
 | Math | One trace with add, subtract, multiply or FFT, plus scale and position. The key works and lights up like a channel key. Sources work while their channels are off |
 | Acquire | Sample, peak detect or averaging over 4 to 256 sweeps, and memory depth |
 | Display | Trace and grid brightness, persistence, Clear |
 | Utility | Help, Theme and Reset. Help and the question before a reset show on the screen of the scope |
-| Back | Closes a list, Help or the open menu. Another press opens the menu again |
+| Back | The last softkey of a menu. Closes a list, Help or the menu. Any softkey then opens the menu again |
 | Entry | One knob that adjusts the highlighted softkey. It does nothing until a softkey is pressed. Push to accept, to step to the next cursor or to switch the FFT center to fine steps |
 
 Print what a push does below the Horizontal knobs, Level and Entry. The Vertical knobs share two labels between channels 2 and 3. A curved arrow marks Entry and every softkey that it can turn.
@@ -83,7 +83,7 @@ Auto Scale turns on each channel that carries more than 10 mV peak to peak at th
 
 The number keys 1 to 6 press the softkeys. Arrow keys move through an open list, and Escape returns to the key that opened it. Escape also leaves Help and the question before a reset.
 
-A menu with more than six settings uses its last softkey for the next page. The screen and its grid grow into the space of the softkeys while no menu is open. Old traces that Persistence keeps grow with them.
+A menu with more than five settings uses its last softkey for the next page, and has Back beside it on the last page. The screen and its grid grow into the space of the softkeys while no menu is open. Old traces that Persistence keeps grow with them.
 
 A softkey list stays open until a choice, Escape or a press elsewhere. A cursor that is off the screen returns to the nearest edge when its softkey is pressed.
 
@@ -233,7 +233,7 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 | |                           | Vertical                  Trigger   |
 | |                           | (O)   (O)   (O)   (O)     (level)   |
 | +---------------------------+ [1]   [2]   [3]   [4]     [Menu]    |
-|B [k1] [k2] [k3] [k4] [k5] [k6](o)   (o)   (o)   (o)     [Force]   |
+|  [k1] [k2] [k3] [k4] [k5] [k6](o)   (o)   (o)   (o)     [Force]   |
 |  ScopeSim  specs gnd o sq o    ◎     ◎     ◎     ◎     ◎ EXT      |
 +--------------------------------|-----|-----|-----|-----|---------+
 | Challenge | Generator | [Filter]      probes at rest               |

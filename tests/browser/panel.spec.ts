@@ -251,7 +251,8 @@ test('the grid makes room for readouts only when there are some', async ({ page 
   await press(key(page, 'Measure Readouts, Clear all'));
   await expect.poll(() => line(wide)).toBe(true);
   await press(key(page, 'Cursors'));
-  await press(key(page, 'Cursors Cursors, Off'));
+  await press(key(page, 'Cursors Source, Off'));
+  await press(page.locator('#pop').getByRole('menuitemradio', { name: 'CH1' }));
   await expect.poll(() => line(narrow)).toBe(true);
 });
 
@@ -272,8 +273,9 @@ const lines = (page: Page) => page.evaluate(() => {
   return { height, top: found[0]!, bottom: found.at(-1)! };
 });
 
-test('Back closes a menu, which enlarges the grid, and opens it again', async ({ page }) => {
-  const [back, labels, coupling] = [key(page, 'Back'), page.locator('#soft-labels'), key(page, 'Channel 1 Coupling, DC')];
+test('Back closes a menu, which enlarges the grid, and any softkey opens it again', async ({ page }) => {
+  const [labels, coupling] = [page.locator('#soft-labels'), key(page, 'Channel 1 Coupling, DC')];
+  const back = page.locator('#soft-keys').getByRole('button', { name: / Back$/ });
   // The heading of the menu is a line too, just below the grid.
   await expect.poll(async () => (await lines(page)).height).toBe(337);
   await press(back);
@@ -281,27 +283,39 @@ test('Back closes a menu, which enlarges the grid, and opens it again', async ({
   await expect.poll(async () => (await lines(page)).height).toBe(375);
   const { top, bottom } = await lines(page);
   expect(bottom - top).toBeGreaterThan(325);
-  // The softkeys rest while no menu is open, and a notice stays below the grid.
-  await page.keyboard.press('1');
+  // Entry rests while no menu is open, and a notice stays below the grid.
   for (const each of ['ArrowUp', 'Enter']) await dial(page, 'Entry').press(each);
   await dial(page, TIME).press('Enter');
   const [notice, glass] = [(await page.locator('#toast').boundingBox())!, (await page.locator('#screen').boundingBox())!];
   const size = glass.height / 375;
   expect(notice.y).toBeGreaterThan(glass.y + bottom * size);
   expect(notice.y + notice.height).toBeLessThan(glass.y + glass.height + size);
-  await press(back);
+  await press(key(page, 'Softkey 3, open the menu'));
+  // The press only opens the menu.
+  await expect(key(page, 'Channel 1 Invert, Off')).toBeVisible();
   await expect(coupling).toBeVisible();
   await expect.poll(async () => (await lines(page)).height).toBe(337);
 
-  // A list closes first, and any menu key opens a menu again.
-  await press(key(page, 'Menu'));
-  await press(key(page, 'Trigger Slope, Rising'));
+  // A list closes first.
+  await press(key(page, 'Acquire'));
+  await press(key(page, 'Acquire Mode, Sample'));
   await expect(page.locator('#pop')).toBeVisible();
   await press(back);
   await expect(page.locator('#pop')).toBeHidden();
   await expect(labels).toBeVisible();
+
+  await press(key(page, 'Menu'));
+  await press(key(page, 'Trigger Slope, Rising'));
+  await expect(page.locator('#pop')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pop')).toBeHidden();
+  // A longer menu has Back on its last page.
+  await expect(back).toHaveCount(0);
+  await press(key(page, 'Trigger More, 1 of 2'));
   await press(back);
   await expect(labels).toBeHidden();
+  await page.keyboard.press('1');
+  await expect(key(page, 'Trigger Slope, Rising')).toBeVisible();
   await press(key(page, 'Display'));
   await expect(labels).toBeVisible();
 });
@@ -409,10 +423,10 @@ test('Persistence keeps old traces until Clear or a new scale', async ({ page })
   await expect(screen(page)).toHaveText(/^Stopped\./);
   expect(await lit()).toBeGreaterThan(1.6 * one);
   // The grid grows without a menu, and the old traces grow with it.
-  await press(key(page, 'Back'));
+  await press(key(page, 'Display Back'));
   await expect.poll(async () => (await lines(page)).height).toBe(375);
   expect(await lit()).toBeGreaterThan(1.6 * one);
-  await press(key(page, 'Back'));
+  await press(key(page, 'Softkey 1, open the menu'));
   await expect.poll(async () => (await lines(page)).height).toBe(337);
   expect(await lit()).toBeGreaterThan(1.6 * one);
   await press(key(page, 'Display Clear'));
@@ -527,7 +541,7 @@ test('Help shows on the screen while a knob turns', async ({ page }) => {
   await dial(page, 'Entry').press('ArrowDown');
   await expect(help.getByRole('list', { name: 'Keys' })).toBeVisible();
 
-  await press(key(page, 'Back'));
+  await press(key(page, 'Help Back'));
   await expect(help).toBeHidden();
   await press(key(page, 'Utility Help, Controls'));
   await press(key(page, 'Measure'));

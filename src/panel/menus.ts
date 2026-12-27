@@ -64,7 +64,7 @@ const CHANNELS = SOURCES.slice(0, 4);
 const MOST_READINGS = 4;
 const MATH_LIMITS = [1e-3, 1e3] as const;
 
-/** Softkeys in one page of a menu. A longer menu keeps the last one for its next page. */
+/** Softkeys below the screen. The last one is Back. A longer menu keeps it for the next page, and the last page has Back beside it. */
 const KEYS = 6;
 
 const HELP = ['Knobs', 'Keys', 'Probes'];
@@ -84,7 +84,7 @@ export interface Menus {
   toggleMath: () => void;
 }
 
-/** Build the softkeys, Back and the Entry knob. */
+/** Build the softkeys and the Entry knob. */
 export function buildMenus(state: PanelState, changed: () => void, { isDark, setDark, clear, reset }: PageActions): Menus {
   const pop = $('pop');
   /** What had the focus before the list took it. */
@@ -94,7 +94,7 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
   let page = 0;
   /** The part of Help on show. */
   let topic = 0;
-  /** The menu that Back opens again. */
+  /** The menu that Back closed. Any softkey opens it again. */
   let closed: Menu = 0;
   let timer = 0;
   /** What the Measure menu adds next. */
@@ -116,16 +116,6 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
     if (!math.span) { toast('Reduce Span to move Center'); return; }
     math.center = clampCenter(math.center + (steps * math.span) / (state.fine.center ? 100 : 10), math.span, state.rate);
   }
-
-  /** A choice that can change what the cursors measure. */
-  const followed = (choice: Choice, touches: () => boolean): Choice => ({
-    ...choice,
-    pick: (i) => {
-      const before = inHertz(state.settings);
-      choice.pick(i);
-      if (touches()) placeCursors(detail(state.settings), state.rate, before !== inHertz(state.settings));
-    },
-  });
 
   /** A new function starts with a scale that suits its channels. The same one keeps its scale and position. */
   function setMath(op: Settings['math']['op'], fresh = true): void {
@@ -186,15 +176,23 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
         const cursor = (axis: 'x' | 'y', i: 0 | 1): Dial => ({
           label: `${axis.toUpperCase()}${i + 1}`,
           text: () => { const { unit, factor } = cursorAxes(detail(settings), state.rate)[axis]; return cursors.on ? reading(cursors[axis][i] * factor, unit) : '---'; },
-          turn: (n) => { if (cursors.on) cursors[axis][i] += n * cursorAxes(detail(settings), state.rate)[axis].step; else toast('Turn Cursors on first'); },
+          turn: (n) => { if (cursors.on) cursors[axis][i] += n * cursorAxes(detail(settings), state.rate)[axis].step; else toast('Choose a source first'); },
           focus: () => fetchCursor(detail(settings), state.rate, axis, i),
           // Entry steps through the four cursors.
-          push: () => { active = active === 5 ? 2 : active! + 1; const item = itemsOf()[active]; if (item && 'focus' in item) item.focus?.(); },
+          push: () => { active = active === 4 ? 1 : active! + 1; const item = itemsOf()[active]; if (item && 'focus' in item) item.focus?.(); },
         });
         return [
-          // A frequency means nothing on a time axis, so such a change moves both pairs.
-          then(field('Cursors', cursors, 'on', [false, true], OFF_ON), () => { if (cursors.on) placeCursors(detail(settings), state.rate, true); }),
-          followed(field('Source', cursors, 'source', [0, 1, 2, 3, 4], [...CHANNELS, 'Math']), () => true),
+          {
+            label: 'Source', names: ['Off', ...CHANNELS, 'Math'], index: () => (cursors.on ? cursors.source + 1 : 0),
+            pick: (i) => {
+              const [was, before] = [cursors.on, inHertz(settings)];
+              cursors.on = i > 0;
+              if (!cursors.on) return;
+              cursors.source = i - 1;
+              // A frequency means nothing on a time axis, so such a change moves both pairs.
+              placeCursors(detail(settings), state.rate, !was || before !== inHertz(settings));
+            },
+          },
           cursor('x', 0), cursor('x', 1), cursor('y', 0), cursor('y', 1),
         ];
       }
@@ -240,13 +238,26 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
       ];
     }
   }
+  /** Leave Help or the open menu. */
+  const BACK: Action = {
+    label: 'Back',
+    press: () => {
+      if (state.menu === 'help') { open('utility'); return; }
+      closed = state.menu;
+      open('none');
+    },
+  };
   /** The softkeys on show. */
   function keys(): (Item | undefined)[] {
     const all = itemsOf();
-    if (all.length <= KEYS) return all;
+    // The question before a reset has Cancel.
+    if (state.menu === 'none' || state.menu === 'reset') return all;
     const pages = Math.ceil(all.length / (KEYS - 1));
     page %= pages;
     const shown = Array.from({ length: KEYS - 1 }, (_, i) => all[page * (KEYS - 1) + i]);
+    if (pages === 1) return [...shown, BACK];
+    // No menu fills its last page.
+    if (page === pages - 1) shown[KEYS - 2] = BACK;
     return [...shown, { label: 'More', text: () => `${page + 1} of ${pages}`, press: () => { page++; active = null; hide(); } }];
   }
 
@@ -288,11 +299,14 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
   });
 
   const press = (index: number) => {
+    if (state.menu === 'none') { open(closed); return; }
     const item = keys()[index];
     if (!item) return;
     if (isAction(item)) {
+      // Back leaves an open list first.
+      const listed = !pop.hidden;
       hide();
-      item.press();
+      if (!listed || item !== BACK) item.press();
     } else if (isChoice(item)) {
       // The first press opens a longer list, and the next ones step through it.
       const back = pop.contains(document.activeElement) ? origin : null;
@@ -335,6 +349,7 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
   });
   watch(() => {
     const items = keys();
+    const none = state.menu === 'none';
     labels.forEach(({ label, arrow, name, value, soft }, i) => {
       const item = items[i];
       const on = isAction(item) ? item.on?.() : undefined;
@@ -345,19 +360,19 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
       arrow.hidden = !item || isAction(item);
       name.textContent = text && item ? item.label : '';
       value.textContent = text || (item?.label ?? '');
-      soft.tabIndex = item ? 0 : -1;
-      soft.ariaDisabled = String(!item);
+      soft.tabIndex = item || none ? 0 : -1;
+      soft.ariaDisabled = String(!item && !none);
       soft.ariaPressed = on === undefined ? null : String(on);
-      soft.ariaLabel = item ? `${menuName(state.menu)} ${item.label}${text && `, ${text}`}` : `Softkey ${i + 1}, unused`;
+      soft.ariaLabel = item ? `${menuName(state.menu)} ${item.label}${text && `, ${text}`}` : `Softkey ${i + 1}, ${none ? 'open the menu' : 'unused'}`;
     });
-    $('soft-labels').hidden = state.menu === 'none';
-    $('notices').classList.toggle('low', state.menu === 'none');
+    $('soft-labels').hidden = none;
+    $('notices').classList.toggle('low', none);
     $('help').hidden = state.menu !== 'help';
     [...$('help').children].forEach((each, i) => { (each as HTMLElement).hidden = i !== topic; });
     $('confirm').hidden = state.menu !== 'reset';
   });
   document.addEventListener('pointerdown', ({ target }) => {
-    if (!(target instanceof Element && target.closest('#pop, #back, #soft-keys, #soft-labels, #g-entry'))) hide();
+    if (!(target instanceof Element && target.closest('#pop, #soft-keys, #soft-labels, #g-entry'))) hide();
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
@@ -382,14 +397,6 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
     },
     text: () => { if (state.menu === 'help') return `Help, ${HELP[topic]}`; const item = current(); return item ? `${item.label}, ${textOf(item)}` : 'No softkey pressed'; },
   }));
-
-  // Back leaves a list, then Help or the question before a reset, and then the menu. The next press brings the menu back.
-  $('soft-keys').before(key('Back', () => {
-    if (!pop.hidden) hide();
-    else if (state.menu === 'help' || state.menu === 'reset') open('utility');
-    else if (state.menu === 'none') open(closed);
-    else { closed = state.menu; open('none'); }
-  }, { id: 'back' }));
 
   function open(menu: Menu): void {
     // A new readout starts with the channel that was pressed last.
