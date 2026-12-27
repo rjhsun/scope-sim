@@ -40,7 +40,7 @@ test('fits the window, and every challenge fits its card', async ({ page }) => {
 test('controls stay apart, and every name fits its key', async ({ page }) => {
   const problems = await page.evaluate(() => {
     const name = (each: Element) => each.getAttribute('aria-label') || each.textContent?.trim() || each.parentElement!.textContent!.trim();
-    const parts = [...document.querySelectorAll('.scope .key, .scope .knob, .bnc svg, .bnc span, .plate, #layer-names .off-board')].map((each) => ({ name: `${each.classList[0] ?? each.tagName} ${name(each)}`, box: each.getBoundingClientRect() }));
+    const parts = [...document.querySelectorAll('.scope .key, .scope .knob, .bnc svg, .bnc span, .plate, .socket, #layer-names .off-board')].map((each) => ({ name: `${each.classList[0] ?? each.tagName} ${name(each)}`, box: each.getBoundingClientRect() }));
     const found: string[] = [];
     parts.forEach((a, i) => {
       for (const b of parts.slice(i + 1)) {
@@ -78,6 +78,40 @@ test('board names stay readable, and resting probes stay clear', async ({ page }
     });
     expect(problems, board).toEqual([]);
   }
+});
+
+test('a probe on the scope terminals hangs clear of the panel', async ({ page }) => {
+  await connect(page, 'Probe 1 tip', 'Scope square wave');
+  const clear = () => page.evaluate(() => {
+    const box = (each: Element) => each.getBoundingClientRect();
+    const others = [...document.querySelectorAll('.pcb, #tabs button, .tag, .bnc svg, .scope .key, .mark')].map((each) => ({ name: each.getAttribute('class') || each.textContent, at: box(each) }));
+    const probe = document.querySelector('#layer-probes > g')!;
+    const found: string[] = [];
+    for (const part of probe.querySelectorAll('.metal, .sleeve, .body, .band')) for (const { name, at } of others) {
+      const { left, right, top, bottom } = box(part);
+      if (left < at.right && at.left < right && top < at.bottom && at.top < bottom) found.push(`${part.classList} meets ${name}`);
+    }
+    const cable = probe.querySelector<SVGPathElement>('.cable')!;
+    const screw = box(document.querySelector('.tag .knob')!);
+    for (let i = 0; i <= 50; i++) {
+      const { x, y } = cable.getPointAtLength((i / 50) * cable.getTotalLength()).matrixTransform(cable.getScreenCTM()!);
+      if (x > screw.left && x < screw.right && y > screw.top && y < screw.bottom) found.push('cable crosses the screw');
+    }
+    return found;
+  });
+  expect(await clear()).toEqual([]);
+  await connect(page, 'Probe 1 ground clip', 'Scope GND');
+  expect(await clear()).toEqual([]);
+});
+
+test('the generator cable stays off the settings', async ({ page }) => {
+  await press(page.getByRole('button', { name: 'pulse', exact: true }));
+  expect(await page.evaluate(() => {
+    const cable = document.querySelector<SVGPathElement>('.banana.red path')!;
+    const rows = [...document.querySelectorAll('.setting:not([hidden]) > *')].map((each) => ({ name: each.textContent, at: each.getBoundingClientRect() }));
+    return Array.from({ length: 101 }, (_, i) => cable.getPointAtLength((i / 100) * cable.getTotalLength()).matrixTransform(cable.getScreenCTM()!))
+      .flatMap(({ x, y }) => rows.filter(({ at }) => x > at.left && x < at.right && y > at.top - 3 && y < at.bottom + 3).map(({ name }) => name));
+  })).toEqual([]);
 });
 
 test('a probe covers the names below it', async ({ page }) => {
@@ -320,8 +354,8 @@ test('challenge 1 can be solved by following its hints', async ({ page }) => {
   const check = card.getByRole('button', { name: 'Check' });
   await page.locator('#challenge-pick').selectOption('0');
   await press(check);
-  await expect(verdict).toHaveText('Connect the tip of probe 1 to the 1 kHz terminal first.');
-  await connect(page, 'Probe 1 tip', 'Scope 1 kHz');
+  await expect(verdict).toHaveText('Connect the tip of probe 1 to the square wave terminal first.');
+  await connect(page, 'Probe 1 tip', 'Scope square wave');
   await connect(page, 'Probe 1 ground clip', 'Scope GND');
   const screw = dial(page, 'Probe 1 compensation screw');
   await expect(async () => {
@@ -341,7 +375,8 @@ test('a wrong answer gets a hint that clears with the next change', async ({ pag
   await card.locator('form select').selectOption('Sine');
   for (const input of await inputs.all()) await input.fill('1');
   await press(card.getByRole('button', { name: 'Check' }));
-  await expect(page.locator('#verdict')).toHaveText(/^Check the (shape|frequency)\./);
+  // A sine that happens to be near 1 kHz makes the answer a wrong prefix.
+  await expect(page.locator('#verdict')).toHaveText(/^Check the (shape|(prefix of )?frequency)\./);
   await expect(card.locator('[aria-invalid="true"]')).toHaveCount(1);
   await card.locator('[aria-invalid="true"]').evaluate((each) => each.dispatchEvent(new Event('input', { bubbles: true })));
   await expect(page.locator('#verdict')).toHaveText('');

@@ -77,7 +77,7 @@ describe('hints', () => {
   test('compensation asks for the right direction', () => {
     const station = new Station(CHALLENGES[0]!.draw(random(1)));
     station.connect('Filter', { trim: 0, tip: 'f-in' });
-    expect(station.check().text).toContain('1 kHz terminal');
+    expect(station.check().text).toContain('square wave terminal');
     station.connect('Filter', { trim: 0.1, tip: 'comp' });
     expect(station.check().text).toContain('down');
     station.connect('Filter', { trim: -0.1, tip: 'comp' });

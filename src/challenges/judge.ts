@@ -77,7 +77,7 @@ function explain(field: Field, value: number, { bench, fronts, rate }: Context):
       for (const [i, { tip, ten, trim }] of bench.probes.entries()) {
         if (tip !== peaksAt || !ten || Math.abs(trim) <= FLAT) continue;
         const [low, high] = extremes(signals[i]!, instant(0));
-        if (near(value, (high - low) * 10, room)) return `That matches the screen, but ${probeName(i)} needs compensation. Trim it on the 1 kHz terminal first.`;
+        if (near(value, (high - low) * 10, room)) return `That matches the screen, but ${probeName(i)} needs compensation. Trim it on the square wave terminal first.`;
       }
     }
   }
@@ -94,7 +94,7 @@ function explain(field: Field, value: number, { bench, fronts, rate }: Context):
     if (unit === 'Hz' && PREFIX_SLIPS.some((slip) => near(value * truth * slip, 1, share))) return 'That is the period. Divide 1 by it and check the prefix.';
   }
   const bent = trimmed ? bench.probes.findIndex(({ tip, ten, trim }) => tip !== null && trimmed.includes(tip) && ten && Math.abs(trim) > FLAT) : -1;
-  if (bent >= 0) return `${upper(probeName(bent))} needs compensation. Trim it on the 1 kHz terminal first.`;
+  if (bent >= 0) return `${upper(probeName(bent))} needs compensation. Trim it on the square wave terminal first.`;
   return advice;
 }
 

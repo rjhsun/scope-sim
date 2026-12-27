@@ -65,14 +65,14 @@ export const CHALLENGES: readonly Challenge[] = [
     draw: (random) => {
       const trims = Array.from({ length: 5 }, () => pick(random, [-1, 1]) * (0.12 + Math.round(random() * 16) / 100));
       return {
-        text: 'Connect probe 1 to the 1 kHz terminal of the scope and leave its switch at 10x. Turn the brass screw beside the switch until the square wave has flat tops.',
+        text: 'Connect probe 1 to the 1 kHz square wave of the scope and leave its switch at 10x. Turn the brass screw beside the switch until the trace has flat tops.',
         fields: [],
         unknowns: {},
-        setup: 'Tip 1 on 1 kHz, clip 1 on the GND beside it, 500 mV/div, 200 µs/div. Turn the screw until the corners are square.',
+        setup: 'Tip 1 on the square wave, clip 1 on the ground beside it, 500 mV/div, 200 µs/div. Turn the screw until the corners are square.',
         prepare: (bench) => { trims.forEach((trim, i) => { bench.probes[i]!.trim = trim; }); },
         inspect: (bench) => {
           const { tip, ten, trim } = bench.probes[0]!;
-          if (tip !== 'comp') return { good: false, text: 'Connect the tip of probe 1 to the 1 kHz terminal first.' };
+          if (tip !== 'comp') return { good: false, text: 'Connect the tip of probe 1 to the square wave terminal first.' };
           if (!ten) return { good: false, text: 'Set probe 1 to 10x. The screw has no effect at 1x.' };
           if (Math.abs(trim) <= FLAT) return { good: true, text: 'Correct.' };
           return { good: false, text: trim > 0 ? 'The corners still overshoot. Turn the screw down.' : 'The corners are still round. Turn the screw up.' };

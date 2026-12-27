@@ -139,11 +139,11 @@ Five identical passive probes connect to CH1 to CH4 and EXT. Each one has:
 - A 1x and 10x switch
 - A compensation trimmer that starts slightly wrong
 
-The page starts with nothing connected and every probe in its place below its input. Reset returns there too. In the wide layout, resting probes hang down beside the board. In the tall layout, they hang at an angle above it.
+The page starts with nothing connected and every probe in its place below its input. Reset returns there too. Resting probes lean below their inputs, beside the board in the wide layout and above it in the tall one. The wide layout has more room, so its probes are 10 percent larger.
 
 The keyboard path is a menu on each tip and clip that lists the test points and lights up the one in focus. A touch on the probe switches opens a larger copy of them. A finger on a probe never scrolls the page.
 
-The scope panel has a 1 kHz square wave terminal and a ground terminal for compensation.
+The scope panel has a 1 kHz square wave terminal and a ground terminal for compensation. They sit at the right edge of the screen, and symbols name them as on a real scope. The ground symbol is the one for chassis ground, which Keysight and Tektronix use there. A probe on them hangs straight down, clear of the first input and its screw.
 
 A tip reads every point that it passes during a drag. A clip connects only when let go, so it can cross live points safely.
 
@@ -154,7 +154,7 @@ A new board sends its probes back to rest. Probes on the scope and generator ter
 - Sine, square, triangle and pulse
 - 1 Hz to 25 MHz, up to 10 V peak to peak, with offset and duty cycle
 - Output, Sync and ground as test points
-- A red and a black banana cable to Input and GND 1 of the filter board. They stay in place and leave with that board
+- A red and a black banana cable to Input and GND 1 of the filter board. They stay in place, clear of the settings, and leave with that board
 - A floating output, like the isolated generators of Keysight, so a forgotten ground clip shows
 
 Sync gives the EXT input a purpose, such as a stable trigger for a noisy signal.
@@ -231,7 +231,7 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 | |                           | (O)   (O)   (O)   (O)     (level)   |
 | +---------------------------+ [1]   [2]   [3]   [4]     [Menu]    |
 |  [k1] [k2] [k3] [k4] [k5] [k6](o)   (o)   (o)   (o)     [Force]   |
-|  ScopeSim  specs gnd o 1k o    ◎     ◎     ◎     ◎     ◎ EXT      |
+|  ScopeSim  specs gnd o sq o    ◎     ◎     ◎     ◎     ◎ EXT      |
 +--------------------------------|-----|-----|-----|-----|---------+
 | Challenge | Generator | [Filter]      probes at rest               |
 |           |           | [Digital]                                 |
@@ -260,7 +260,7 @@ Keep the parts of the panel close to their size on a real scope, so nobody is su
 | Channel keys | 12 by 7 mm | 13 by 8 mm |
 | Screen width | 158 mm | 172 mm, and taller than a real one for a readable trace |
 
-Three parts differ on purpose. Each input sits below its own knobs, so the inputs are 25 mm apart instead of 34 mm. The 1 kHz and ground terminals are larger, so a probe is easy to place. Probes and boards are far below their true size, but a probe is still more than twice as long as a large knob is wide so it is easy to see and grab.
+Three parts differ on purpose. Each input sits below its own knobs, so the inputs are 25 mm apart instead of 34 mm. The square wave and ground terminals are larger, so a probe is easy to place. Probes and boards are far below their true size, but a probe is still more than twice as long as a large knob is wide so it is easy to see and grab.
 
 Keep the scope screen dark in both page themes. Help lists only the controls, in three parts with a softkey for each. It covers the lower part of the grid, so the readouts and part of the trace stay in view while a knob is tried. Show a short notice when the controls would shrink below 85 percent.
 

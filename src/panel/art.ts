@@ -1,7 +1,7 @@
 import type { BoardName } from '../bench/boards';
 
-/** Board drawings in a flat schematic style. Their coordinates match the test points of each board. The wide layout has the narrower board, so probe 1 hangs clear of it. */
-export const PCB = { w: { tall: 566, wide: 540 }, h: 140 };
+/** Board drawings in a flat schematic style. Their coordinates match the test points of each board. */
+export const PCB = { w: 540, h: 140 };
 
 const words = (x: number, y: number, text: string, side = ''): string => `<text class="silk ${side}" x="${x}" y="${y}">${text}</text>`;
 const wire = (d: string): string => `<path class="wire" d="${d}"/>`;

@@ -149,7 +149,7 @@ h2 .turn { margin: 0 0 0 4px; }
 #challenge .truth { display: grid; grid-template-columns: 82px 1fr; gap: 5px; margin: 2px 0; }
 
 /* Generator, one row per setting */
-#generator { left: 242px; width: 186px; padding: 9px 11px; background: var(--equipment); }
+#generator { left: 242px; width: 212px; padding: 9px 11px; background: var(--equipment); }
 #generator h2 { font-size: 14px; font-weight: 600; line-height: 20px; }
 .waves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 6px 0 8px; }
 .card .waves button { height: 26px; padding: 0; display: grid; place-items: center; }
@@ -165,8 +165,8 @@ h2 .turn { margin: 0 0 0 4px; }
 #generator .knob.fine i { box-shadow: 0 0 0 2.500px var(--accent); }
 
 /* The bench is drawn flat, so the instruments stand out. */
-#mat { position: absolute; left: 434px; top: 476px; width: 574px; height: 286px; border-radius: 3px; background: var(--equipment); border: 1px solid var(--outline); }
-#tags { position: absolute; left: 0; top: 0; }
+#mat { position: absolute; left: 460px; top: 476px; width: 548px; height: 286px; border-radius: 3px; background: var(--equipment); border: 1px solid var(--outline); }
+#tags { position: absolute; left: -26px; top: 0; }
 .tag {
   position: absolute; top: 3px; width: 62px; height: 32px; padding: 0 5px 0 3px; border-radius: 6px; display: flex; align-items: center; justify-content: space-between;
   background: var(--molded); border-top: 3px solid var(--ring);
@@ -192,11 +192,16 @@ h2 .turn { margin: 0 0 0 4px; }
 .point circle { fill: #e2c264; stroke: #6f5b22; stroke-width: 1.500; }
 .point circle + circle { fill: #2a2413; stroke: none; }
 .point.ground circle:first-child { fill: #c3cad3; stroke: #555d68; }
+/* The sockets belong to the scope, so they look like metal. */
+.socket { --face: url(#brass); --rim: #6b551b; }
+.socket.ground { --face: url(#steel); --rim: #4b535d; }
+.point.socket circle:first-child, .socket .lip { fill: var(--face); stroke: var(--rim); stroke-width: 1; }
+.socket .lip { transform: rotate(180deg); }
 .point.guilty circle:first-child { stroke: #ff5147; stroke-width: 5; }
 .point.near circle:first-child { stroke: #fff; stroke-width: 5; }
 #bench .name { font-size: 13px; text-anchor: middle; font-weight: 600; fill: #fff; stroke: #11604a; stroke-width: 3; paint-order: stroke; }
 #bench .name.off-board { fill: var(--ink); stroke: none; }
-#bench .name.beside { text-anchor: end; }
+.mark { fill: none; stroke: var(--ink); stroke-width: 1.600; stroke-linecap: round; stroke-linejoin: round; }
 .push { pointer-events: auto; cursor: pointer; }
 .push:focus { outline: none; }
 .push:focus-visible .part { stroke: #fff; stroke-width: 2; }

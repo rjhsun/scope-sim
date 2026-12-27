@@ -13,6 +13,6 @@ export interface Layout {
 export type LayoutName = 'tall' | 'wide';
 
 export const LAYOUTS: Record<LayoutName, Layout> = {
-  tall: { w: 1008, h: 762, out: 0, pcb: [438, 618], generator: [[274, 728], [335, 728], [396, 728]] },
+  tall: { w: 1008, h: 762, out: 0, pcb: [464, 618], generator: [[280, 728], [348, 728], [416, 728]] },
   wide: { w: 1264, h: 662, out: 256, pcb: [4, 514], generator: [[-210, 626], [-131, 626], [-52, 626]] },
 };
