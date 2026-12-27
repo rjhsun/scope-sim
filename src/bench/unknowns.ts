@@ -3,6 +3,8 @@ import type { Tones } from './mystery';
 
 /** Values that a challenge hides in the boards. A board without them keeps its usual parts. */
 export interface Unknowns {
+  /** The drawing of the probe leaves out how far the screw is turned. */
+  screw?: true;
   /** Waveform at point A. */
   wave?: Generator;
   /** Series resistance of the output capacitor of the converter, in ohms. It sets the ripple. */

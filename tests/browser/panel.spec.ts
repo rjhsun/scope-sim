@@ -59,7 +59,7 @@ test('controls stay apart, and every name fits its key', async ({ page }) => {
 });
 
 test('board names stay readable, and resting probes stay clear', async ({ page }) => {
-  for (const board of ['Filter', 'Digital', 'Power', 'Mystery']) {
+  for (const board of ['Filter', 'Digital', 'Power', 'Mystery', 'Probe']) {
     await press(page.locator('#tabs').getByRole('button', { name: board }));
     const problems = await page.evaluate(() => {
       const all = (selector: string) => [...document.querySelectorAll(selector)].map((each) => ({ name: each.textContent!.trim() || each.closest('[aria-label]')?.getAttribute('aria-label') || each.getAttribute('class'), box: each.getBoundingClientRect() }));
@@ -72,7 +72,7 @@ test('board names stay readable, and resting probes stay clear', async ({ page }
       const names = all('#layer-names text, #layer-board .value');
       names.forEach((a, i) => [...names.slice(i + 1), ...all('#layer-board .symbol, #layer-board .part')].forEach((b) => meet(a, b)));
       const edge = document.querySelector('.pcb')!.getBoundingClientRect().right;
-      for (const { name, box } of all('#layer-names .name:not(.off-board)')) if (box.right > edge - 3) found.push(`${name} leaves the board`);
+      for (const { name, box } of all('#layer-names .name:not(.off-board), #layer-board .value, #layer-board .note')) if (box.right > edge - 3) found.push(`${name} leaves the board`);
       for (const part of all('.grab .metal, .grab .band')) for (const other of all('.pcb, #tabs button')) meet(part, other);
       return found;
     });
@@ -529,6 +529,10 @@ test('challenge 1 can be solved by following its hints', async ({ page }) => {
   await expect(verdict).toHaveText('Connect the ground clip of probe 1 too.');
   await connect(page, 'Probe 1 ground clip', 'Scope GND');
   const screw = dial(page, 'Probe 1 compensation screw');
+  // The drawing must not give the answer away.
+  const circuit = page.getByRole('img', { name: /^Circuit of Probe 1\./ });
+  await expect(circuit).toContainText('fast edges by ?.');
+  await expect(circuit).not.toContainText(/fast edges by \d/);
   await expect(async () => {
     await check.press('Enter');
     const hint = await verdict.textContent();
@@ -537,6 +541,20 @@ test('challenge 1 can be solved by following its hints', async ({ page }) => {
     expect(hint).toBe('Correct.');
   }).toPass({ intervals: [20], timeout: 20_000 });
   await expect(page.locator('#challenge-pick option').nth(1)).toHaveText('1. Compensate a probe ✓');
+  await expect(circuit).toContainText(/fast edges by (9\.[7-9]|10\.[0-3])\./);
+});
+
+test('the Probe tab follows the probe in use', async ({ page }) => {
+  await connect(page, 'Probe 1 tip', 'Scope square wave');
+  await press(page.locator('#tabs').getByRole('button', { name: 'Probe' }));
+  await expect(hand(page, 'Probe 1 tip')).toHaveAttribute('aria-label', 'Probe 1 tip, Scope square wave');
+  const circuit = page.locator('.diagram');
+  await expect(circuit).toContainText('Probe 1. Resistors divide slow parts by 10.0. Capacitors divide fast edges by 8.2.');
+  await dial(page, 'Probe 2 compensation screw').press('ArrowUp');
+  await expect(circuit).toContainText(/Probe 2\..* fast edges by 12\.0\./);
+  await page.getByRole('button', { name: 'Probe 1 switch, 10x' }).press('Enter');
+  await expect(circuit).toContainText('Probe 1. At 1x nothing divides');
+  await expect(circuit).not.toContainText('Screw');
 });
 
 test('a wrong answer gets a hint that clears with the next change', async ({ page }) => {

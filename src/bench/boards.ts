@@ -1,7 +1,8 @@
 import type { Node } from './circuits';
 
-export type BoardName = 'Filter' | 'Digital' | 'Power' | 'Mystery';
-export const BOARD_NAMES: readonly BoardName[] = ['Filter', 'Digital', 'Power', 'Mystery'];
+/** Probe is a drawing of the probe circuit. It takes the place of a board and has no points. */
+export type BoardName = 'Filter' | 'Digital' | 'Power' | 'Mystery' | 'Probe';
+export const BOARD_NAMES: readonly BoardName[] = ['Filter', 'Digital', 'Power', 'Mystery', 'Probe'];
 
 /** A place that a tip or a clip can touch. */
 export interface Point {
@@ -36,6 +37,7 @@ export const BOARDS: Record<BoardName, readonly Point[]> = {
     point('m-a', 'A', 127, 58, 'mysteryA'), point('m-b', 'B', 222, 58, 'mysteryB'), point('m-c', 'C', 317, 58, 'mysteryC'), point('m-d', 'D', 412, 58, 'mysteryD'),
     ground('m-g1', 79, 104), ground('m-g2', 174, 104), ground('m-g3', 269, 104), ground('m-g4', 364, 104), ground('m-g5', 459, 104),
   ]),
+  Probe: [],
 };
 
 /** Terminals that stay in reach whichever board is out. */

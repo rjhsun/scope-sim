@@ -3,7 +3,7 @@ import type { Bench, Contact } from '../bench/bench';
 import { BOARDS, BOARD_NAMES, TERMINALS, pointAt } from '../bench/boards';
 import type { BoardName, Point } from '../bench/boards';
 import { clamp } from '../number';
-import { ART, BUTTON, PCB } from './art';
+import { ART, BUTTON, PCB, probeArt, probeNote } from './art';
 import { $, el, refresh, watch } from './dom';
 import { LAYOUTS } from './layout';
 import type { LayoutName } from './layout';
@@ -81,14 +81,21 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
   // -------------------------------------------------------------- Board
 
   let drawn = '';
+  /** The probe whose switch or screw moved last. The drawing of the circuit shows this one. */
+  let used = 0;
   function drawBoard(): void {
-    const now = JSON.stringify([bench.board, bench.shorted, layout, bench.unknowns]);
+    const { ten, trim } = bench.probes[used]!;
+    const now = JSON.stringify([bench.board, bench.shorted, layout, bench.unknowns, ...(bench.board === 'Probe' ? [used, ten, trim] : [])]);
     if (now === drawn) return;
     drawn = now;
     const [x, y] = LAYOUTS[layout].pcb;
     // A hidden part must not show its usual value.
-    const art = bench.unknowns.capacitor ? ART[bench.board].replace('10 nF', '?') : ART[bench.board];
-    const board = svg('g', { transform: `translate(${x} ${y})` }, `<rect class="pcb" width="${PCB.w}" height="${PCB.h}" rx="7"/>${art}`);
+    const hidden = Boolean(bench.unknowns.screw);
+    const name = PROBE_NAMES[used]!;
+    const board = bench.board === 'Probe'
+      ? svg('g', { class: 'diagram', role: 'img', 'aria-label': `Circuit of ${name}. ${probeNote({ ten, trim }, hidden)}` }, `<rect class="pcb" width="${PCB.w}" height="${PCB.h}" rx="3"/>${probeArt(name, { ten, trim }, hidden)}`)
+      : svg('g', {}, `<rect class="pcb" width="${PCB.w}" height="${PCB.h}" rx="7"/>${bench.unknowns.capacitor ? ART[bench.board].replace('10 nF', '?') : ART[bench.board]}`);
+    board.setAttribute('transform', `translate(${x} ${y})`);
     if (bench.board === 'Digital') board.append(pushButton());
     $('layer-board').replaceChildren(board, ...(bench.board === 'Filter' ? [bananaCables()] : []));
     // Probes lie over the names, like real probes over a printed board.
@@ -380,6 +387,7 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
     changed,
     height: () => LAYOUTS[layout].h,
     closeList: close,
+    use: (i) => { used = i; },
   });
   watch(() => { drawBoard(); drawProbes(); });
 
@@ -394,6 +402,6 @@ export function buildBench(bench: Bench, changed: () => void): BenchView {
       drawProbes();
     },
     settle,
-    show: chooseBoard,
+    show: (name) => { used = 0; chooseBoard(name); },
   };
 }

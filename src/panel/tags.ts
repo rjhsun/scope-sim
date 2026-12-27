@@ -17,17 +17,20 @@ interface Actions {
   /** Height of the page in its current layout. */
   height: () => number;
   closeList: () => void;
+  /** Tell which probe a hand works on. */
+  use: (i: number) => void;
 }
 
 /** The switch and the screw of every probe. They are small, so a touch opens a larger copy. */
-export function buildTags(bench: Bench, { changed, height, closeList }: Actions): void {
-  const setTen = (i: number, ten: boolean) => { bench.probes[i]!.ten = ten; changed(); refresh(); };
+export function buildTags(bench: Bench, { changed, height, closeList, use }: Actions): void {
+  const setTen = (i: number, ten: boolean) => { use(i); bench.probes[i]!.ten = ten; changed(); refresh(); };
   const screw = (which: () => number, size: number, name: string) => {
     const made = knob({
       name, size, travel: 3, quick: true, angle: () => slot(bench, which()),
       text: () => { const angle = Math.round(slot(bench, which())); return `${Math.abs(angle)} degrees ${angle < 0 ? 'counterclockwise' : 'clockwise'}`; },
       turn: (n) => {
         const probe = bench.probes[which()]!;
+        use(which());
         probe.trim = clamp(Math.round((probe.trim + n * 0.01) * 100) / 100, -MOST_TRIM, MOST_TRIM);
         changed();
       },
@@ -52,6 +55,7 @@ export function buildTags(bench: Bench, { changed, height, closeList }: Actions)
   watch(() => { heading.textContent = panel.ariaLabel = PROBE_NAMES[shown]!; });
   function open(i: number): void {
     shown = i;
+    use(i);
     refresh();
     closeList();
     panel.hidden = false;

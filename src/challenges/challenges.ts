@@ -61,13 +61,13 @@ const SLOW = { tdiv: 1e-3, rate: 1e7 };
 export const CHALLENGES: readonly Challenge[] = [
   {
     title: 'Compensate a probe',
-    board: 'Filter',
+    board: 'Probe',
     draw: (random) => {
       const trims = Array.from({ length: 5 }, () => pick(random, [-1, 1]) * (0.12 + Math.round(random() * 16) / 100));
       return {
         text: 'Connect probe 1 to the 1 kHz square wave of the scope and leave its switch at 10x. Turn the brass screw beside the switch until the trace has flat tops.',
         fields: [],
-        unknowns: {},
+        unknowns: { screw: true },
         setup: 'Tip 1 on the square wave, clip 1 on the ground beside it, 500 mV/div, 200 µs/div. Turn the screw until the corners are square.',
         prepare: (bench) => { trims.forEach((trim, i) => { bench.probes[i]!.trim = trim; }); },
         inspect: (bench) => {

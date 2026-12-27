@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { magnitude, tau } from '../src/circuit/complex';
 import { Network, gainAt } from '../src/circuit/network';
 import { OUTPUT_RESISTANCE, output } from '../src/bench/generator';
-import { HUM, PARTS, connect, load } from '../src/circuit/probe';
+import { HUM, PARTS, connect, fastRatio, load, trimmer } from '../src/circuit/probe';
 import type { FrontEnd, Ground, Probe } from '../src/circuit/probe';
 import { drive, sample } from '../src/circuit/signal';
 import type { Signal } from '../src/circuit/signal';
@@ -56,6 +56,14 @@ describe('bandwidth', () => {
     expect(gain({ ohms: 1 }, 100e6) / gain({ ohms: 1 }, 1e6)).toBeLessThan(0.78);
   });
 
+  test('the screw has a real capacitor at both ends, and both dividers meet at 10', () => {
+    // The screw turns from −0.4 to 0.4.
+    for (const trim of [-0.4, 0, 0.4]) expect(trimmer(trim)).toBeGreaterThan(5e-12);
+    const below = (trim: number) => PARTS.cableCapacitance + PARTS.inputCapacitance + trimmer(trim);
+    for (const trim of [-0.3, 0, 0.3]) expect((below(trim) + PARTS.tipCapacitance) / PARTS.tipCapacitance).toBeCloseTo(fastRatio(trim), 9);
+    expect(fastRatio(0)).toBe(10);
+    expect(PARTS.tipResistance * PARTS.tipCapacitance).toBeCloseTo(PARTS.inputResistance * below(0), 12);
+  });
   test('a 1x probe reaches about 6 MHz', () => {
     const middle = gain({ probe: straight, ohms: 1 }, 1e4);
     let freq = 1e6;

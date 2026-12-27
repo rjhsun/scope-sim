@@ -175,6 +175,8 @@ Sync gives the EXT input a purpose, such as a stable trigger for a noisy signal.
 
 An AC adapter, a bridge rectifier and a 2200 µF capacitor feed the Power board. The adapter gives 10 V AC, so no probe comes near the mains.
 
+The Probe tab stands beside the boards. It shows the circuit of a probe and the scope input as a drawing, so it has no test points. The drawing follows the probe whose switch or screw moved last. Its screw capacitor changes with the brass screw, and one line says what the resistors and the capacitors divide by. Both divide by 10 on a compensated probe. At 1x the divider is gone. The drawing and the simulation share one formula.
+
 The Mystery board draws new values on every visit and every Reset. Undo brings the old ones back.
 
 | Point | Signal | What to find |
@@ -219,7 +221,7 @@ Each challenge draws random values, so answers cannot be reused. Enter readings 
 9. Find a small tone hidden beside a large one
 10. Find the true frequency of an aliased trace
 
-A challenge hides its values in the parts of a board. Its board opens by itself, and probes on another board go back to rest. The trimmers stay as they are, because an untrimmed probe is one of the traps. Only the alias challenge also sets up the scope and a probe. Reset keeps the hidden values and starts the challenge over.
+A challenge hides its values in the parts of a board. Its board opens by itself, and probes on another board go back to rest. The trimmers stay as they are, because an untrimmed probe is one of the traps. Only the alias challenge also sets up the scope and a probe. Reset keeps the hidden values and starts the challenge over. The first challenge opens the Probe tab and hides the values that would replace a look at the trace. They appear with the answer.
 
 Allow 5 percent error by default, and widen it where the display cannot resolve that much. Explain recognizable errors. An answer that is off by exactly 10 should point to the probe ratio. An answer that matches the aliased frequency should point to the sample rate. An answer that matches the reading of an untrimmed probe should point to compensation. Work that out from the trimmer on the probe in use, or on both probes for the cutoff. An answer with the wrong SI prefix should name the right one. A hint clears once the answer or the bench changes.
 
@@ -315,7 +317,8 @@ Further rules:
 |---|---|
 | Generator outputs | 50 Ω |
 | 10x tip | 9 MΩ with 14 pF, behind 25 Ω |
-| 1x cable | 240 Ω and 95 pF |
+| Cable | 65 pF, with 330 Ω at 1x |
+| Compensation screw | 46 pF when flat, from 6 to 139 pF |
 | AC coupling | 16 nF into 1 MΩ, so 10 Hz at 1x and 1 Hz at 10x |
 | Return of a floating board | 50 kΩ with 1 nF, plus 0.4 V of hum |
 | 1 kHz terminal | 2.5 V behind 1 kΩ |

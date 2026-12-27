@@ -7,12 +7,14 @@ import { $, el, watch } from './dom';
 export interface ChallengeActions {
   /** Hide the values of a task in the boards and show its board. Null goes back to the usual parts. */
   begin: (start: { task: Task; challenge: Challenge } | null) => void;
+  /** Show what the drawing of the probe left out, once the answer is known. */
+  reveal: () => void;
   /** Bench and scope at the moment of a check. */
   context: () => Context;
 }
 
 /** The card that picks a challenge, takes the answers and checks them. The result starts the current one over. */
-export function buildChallenge({ begin, context }: ChallengeActions): () => void {
+export function buildChallenge({ begin, reveal: showScrew, context }: ChallengeActions): () => void {
   const picker = $<HTMLSelectElement>('challenge-pick');
   const body = $('challenge-body');
   const start = [...body.childNodes];
@@ -60,6 +62,7 @@ export function buildChallenge({ begin, context }: ChallengeActions): () => void
     /** Put the true values in place of the answers. A task without fields can still be checked. */
     function reveal(): void {
       const held = form.contains(document.activeElement);
+      showScrew();
       rows.forEach((row, i) => row.replaceWith(el('p', { className: 'truth' }, el('span', {}, task.fields[i]!.label), el('b', {}, show(task.fields[i]!)))));
       answer.remove();
       // The labels beside the values say enough, and the setup needs the room.

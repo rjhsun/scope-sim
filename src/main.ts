@@ -154,6 +154,7 @@ const restartChallenge = buildChallenge({
     changed();
     refresh();
   },
+  reveal: () => { delete bench.unknowns.screw; refresh(); },
   context: () => ({ bench, fronts: state.settings.channels, rate: state.rate, holdoff: state.settings.trigger.holdoff }),
 });
 function reset(): void {

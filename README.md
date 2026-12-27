@@ -2,7 +2,7 @@
 
 An oscilloscope simulator for learning to acquire, display and measure an unknown signal. Open it at https://rjhsun.github.io/scope-sim/.
 
-The simulation is complete. The four boards, the probes and their grounding faults, the generator, the edge and pulse width triggers, all menus, measurements, cursors, math, FFT, peak detect, averaging, Auto Scale, Default Setup, the ten challenges and Help work.
+The simulation is complete. The four boards, the probes and their grounding faults, the live probe circuit, the generator, the edge and pulse width triggers, all menus, measurements, cursors, math, FFT, peak detect, averaging, Auto Scale, Default Setup, the ten challenges and Help work.
 
 ## Develop
 

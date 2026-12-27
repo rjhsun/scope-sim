@@ -30,9 +30,9 @@ export const PARTS = {
   tipDamping: 25,
   tipResistance: 9e6,
   tipCapacitance: 14e-12,
-  cableCapacitance: 95e-12,
+  cableCapacitance: 65e-12,
   /** Resistive wire in the cable. It damps echoes and sets the 6 MHz of a 1x probe. */
-  cableResistance: 240,
+  cableResistance: 330,
   inputResistance: 1e6,
   inputCapacitance: 15e-12,
   couplingCapacitance: 16e-9,
@@ -44,6 +44,11 @@ export const PARTS = {
   /** Stray coupling from the mains wiring to an open tip. */
   pickup: 0.05e-12,
 } as const;
+
+/** What the capacitors of a 10x probe divide by. The resistors always divide by 10. */
+export const fastRatio = (trim: number): number => 10 / (1 + trim);
+/** The capacitor under the screw. It makes up whatever the cable and the scope input leave open. */
+export const trimmer = (trim: number): number => PARTS.tipCapacitance * (fastRatio(trim) - 1) - PARTS.cableCapacitance - PARTS.inputCapacitance;
 
 /** What 60 Hz wiring adds. pickup reaches an open tip. float moves a board without a ground. */
 export const HUM: { pickup: Wave; float: Wave } = {
@@ -66,11 +71,9 @@ export function connect(net: Network, name: string, probe: Probe, ground: Ground
   if (tip === undefined) net.source(node('pickup'), node('mains')).capacitor(node('mains'), hot, PARTS.pickup);
 
   if (probe.ten) {
-    // The trimmer makes up whatever the cable and the scope input leave open.
-    const wanted = PARTS.tipCapacitance * (10 / (1 + probe.trim) - 1);
     net.resistor(hot, node('divider'), PARTS.tipDamping)
       .resistor(node('divider'), cable, PARTS.tipResistance).capacitor(node('divider'), cable, PARTS.tipCapacitance)
-      .capacitor(cable, shell, wanted - PARTS.inputCapacitance);
+      .capacitor(cable, shell, PARTS.cableCapacitance + trimmer(probe.trim));
   } else net.resistor(hot, cable, PARTS.cableResistance).capacitor(cable, shell, PARTS.cableCapacitance);
 
   if (front.coupling === 'AC') net.capacitor(cable, input, PARTS.couplingCapacitance);
@@ -90,7 +93,7 @@ export function connect(net: Network, name: string, probe: Probe, ground: Ground
 export function load(net: Network, name: string, probe: Probe, tip: string, back = 'gnd'): void {
   if (probe.ten) {
     net.resistor(tip, back, PARTS.tipResistance + PARTS.inputResistance)
-      .capacitor(tip, back, PARTS.tipCapacitance * (1 - (1 + probe.trim) / 10));
+      .capacitor(tip, back, PARTS.tipCapacitance * (1 - 1 / fastRatio(probe.trim)));
     return;
   }
   const far = `${name}.load`;

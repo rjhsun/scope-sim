@@ -182,8 +182,8 @@ h2 .turn { margin: 0 0 0 4px; }
 .tag::before { content: ""; position: absolute; left: 20px; top: -62px; width: 22px; height: 60px; border-radius: 11px 11px 0 0; background: linear-gradient(90deg, #0004, #fff2 35%, #0000 60%, #0004), var(--molded); box-shadow: 0 1px 3px #0009; }
 .tag button { width: 29px; height: 25px; font-weight: 600; border: 1px solid #69727e; border-radius: 4px; background: #454c56; color: #fff; font-size: 12px; padding: 0 2px; }
 .tag .knob::before { inset: -3px; }
-#tabs { position: absolute; left: 5px; top: 5px; width: 56px; display: grid; gap: 4px; }
-#tabs button { height: 29px; border: 0; border-radius: 3px; background: none; font-size: 12.500px; padding: 0; }
+#tabs { position: absolute; left: 5px; top: 5px; width: 56px; display: grid; gap: 1px; }
+#tabs button { height: 26px; border: 0; border-radius: 3px; background: none; font-size: 12.500px; padding: 0; }
 #tabs button[aria-pressed="true"] { background: var(--accent); color: var(--page); font-weight: 600; }
 
 /* Boards */
@@ -207,6 +207,13 @@ h2 .turn { margin: 0 0 0 4px; }
 .socket .lip { transform: rotate(180deg); }
 .point.guilty circle:first-child { stroke: #ff5147; stroke-width: 5; }
 .point.near circle:first-child { stroke: #fff; stroke-width: 5; }
+/* The probe circuit is a drawing on paper, because nothing on it takes a probe. */
+.diagram .pcb { fill: var(--page); stroke: var(--outline); }
+.diagram .wire, .diagram .symbol { fill: none; stroke: var(--ink); stroke-width: 1.600; stroke-linecap: round; }
+.diagram .end { fill: none; stroke: var(--ink); stroke-width: 2.400; } .diagram .dot, .diagram .silk { fill: var(--ink); }
+#bench .diagram .value { stroke: none; } .diagram .strong { font-weight: 600; }
+.diagram .trimmer .symbol { stroke: var(--caution); } .diagram .silk.trimmer { fill: var(--caution); font-weight: 600; }
+#bench .diagram .note { font-size: 12.500px; text-anchor: start; } .diagram .good { fill: var(--good); } .diagram .off { fill: var(--caution); }
 #bench .name { font-size: 13px; text-anchor: middle; font-weight: 600; fill: #fff; stroke: #11604a; stroke-width: 3; paint-order: stroke; }
 #bench .name.off-board { fill: var(--ink); stroke: none; }
 .mark { fill: none; stroke: var(--ink); stroke-width: 1.600; stroke-linecap: round; stroke-linejoin: round; }
@@ -263,7 +270,7 @@ h2 .turn { margin: 0 0 0 4px; }
 .wide #generator { left: -256px; top: 376px; width: 250px; height: 286px; }
 .wide #mat { left: 0; width: 1008px; height: 186px; }
 .wide #tags { left: 434px; }
-.wide #tabs { width: 420px; grid-template-columns: repeat(4, 1fr); }
+.wide #tabs { width: 525px; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .wide #tabs button { height: 28px; }
 .wide #tp-menu > div { grid-template-rows: repeat(4, 28px); }
 .wide #tp-menu button { padding: 0 9px; }
