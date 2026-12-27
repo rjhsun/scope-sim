@@ -5,7 +5,7 @@ solves(1, (station) => {
   station.connect('Filter', { tip: 'comp', clip: 'comp-gnd' });
   station.task.prepare!(station.bench, station.settings);
   Object.assign(station.settings, { tdiv: 1e-4 });
-  Object.assign(station.settings.channels[0]!, { scale: 0.05, pos: -2 });
+  Object.assign(station.settings.channels[0]!, { scale: 0.05, pos: -3 });
   station.settings.trigger.level = 0.125;
   for (let i = 0; i < 3; i++) {
     station.run(0.2);
@@ -13,7 +13,7 @@ solves(1, (station) => {
     const mean = (from: number, to: number) => { let sum = 0; for (let k = 0; k < 40; k++) sum += at(trace!, from + ((to - from) * k) / 40); return sum / 40; };
     // The top right after the edge against the same top later on.
     const probe = station.bench.probes[0]!;
-    probe.trim = Math.round((probe.trim - (mean(0.501, 0.506) - mean(0.85, 0.95)) / 5) * 100) / 100;
+    probe.trim = Math.round((probe.trim - (mean(0.501, 0.506) - mean(0.85, 0.95)) / 6) * 100) / 100;
   }
   return [];
 });

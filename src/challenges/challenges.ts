@@ -68,7 +68,7 @@ export const CHALLENGES: readonly Challenge[] = [
         text: 'Connect probe 1 to the 1 kHz square wave of the scope and leave its switch at 10x. Turn the brass screw beside the switch until the trace has flat tops.',
         fields: [],
         unknowns: { screw: true },
-        setup: 'Tip 1 on the square wave, clip 1 on the ground beside it, 500 mV/div, 200 µs/div. Turn the screw until the corners are square.',
+        setup: 'Tip 1 on the square wave, clip 1 on the ground beside it, 1 V/div, 200 µs/div. Turn the screw until the corners are square.',
         prepare: (bench) => { trims.forEach((trim, i) => { bench.probes[i]!.trim = trim; }); },
         inspect: (bench) => {
           const { tip, clip, ten, trim } = bench.probes[0]!;
