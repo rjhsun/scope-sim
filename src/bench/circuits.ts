@@ -139,7 +139,7 @@ export const CIRCUITS: Record<Node, Circuit> = {
   buffer: filter,
   divider: filter,
   sync: driver('sync', OUTPUT_RESISTANCE, ({ generator }) => sync(generator), 'generator'),
-  comp: driver('comp', 1000, pulses({ period: 1e-3 * TERMINAL, width: 5e-4 * TERMINAL, low: 0, high: 2.5, rise: 5e-7 })),
+  comp: driver('comp', 1000, pulses({ period: 1e-3 * TERMINAL, width: 5e-4 * TERMINAL, low: 0, high: 3, rise: 5e-7 })),
   clock: driver('clock', 25, pulses({ period: 1e-7 * MCU, width: 5e-8 * MCU, ...logic, rise: 2e-9 })),
   pwm: driver('pwm', 25, ({ unknowns: { rise = 5e-9 } }) => pulses({ period: 5e-5 * MCU, width: 1.75e-5 * MCU, ...logic, rise })),
   data: driver('data', 25, ({ unknowns: { burst } }) => bits(burst?.pattern ?? DATA, burst?.bitTime ?? BIT_TIME, 1e-8, { ...logic, period: 1e-3 * MCU })),

@@ -321,7 +321,7 @@ Further rules:
 | Compensation screw | 46 pF when flat, from 6 to 139 pF |
 | AC coupling | 16 nF into 1 MΩ, so 10 Hz at 1x and 1 Hz at 10x |
 | Return of a floating board | 50 kΩ with 1 nF, plus 0.4 V of hum |
-| 1 kHz terminal | 2.5 V behind 1 kΩ |
+| 1 kHz terminal | 0 to 3 V behind 1 kΩ |
 | Logic outputs | 3.3 V behind 25 Ω. Clock edges take 2 ns |
 | Rare glitch | 40 ns wide, once in 199 cycles of a 1 MHz line |
 | Push button | Bounces for about 1 ms, then stays low while a finger holds it, for at least 50 ms |

@@ -84,7 +84,7 @@ describe('compensation', () => {
       expect(gain(setup, 0.1)).toBeCloseTo(0.1, 4);
       expect(gain(setup, 1e6)).toBeCloseTo(0.1 * (1 + trim), 3);
       // A step starts at the high frequency gain and settles to the true level.
-      const square = pulses({ period: 1e-3, width: 5e-4, low: 0, high: 2.5, rise: 5e-7 });
+      const square = pulses({ period: 1e-3, width: 5e-4, low: 0, high: 3, rise: 5e-7 });
       const out = sweep(see({ probe: { ten: true, trim }, ohms: 1000 }, square), 0, 1e-6, 500);
       expect(Math.sign(out[3]! - out[490]!)).toBe(Math.sign(trim));
     }
