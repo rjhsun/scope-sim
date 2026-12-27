@@ -129,7 +129,7 @@ export function knob({ name, size, color, caption, hint, marks, travel = 16, qui
     if (angle) cap.style.transform = `rotate(${angle()}deg)`;
     if (fine) dial.classList.toggle('fine', fine());
   });
-  if (!marks && caption === undefined) return dial;
+  if (!marks && !caption && !hint) return dial;
   const holder = el('div', { className: 'marked' }, dial);
   if (marks) holder.insertAdjacentHTML('beforeend', MARKS[marks].map((d) => `<svg viewBox="0 0 15 12"><path d="${d}"/></svg>`).join(''));
   return el('div', { className: 'knob-box' }, holder, ...(caption ? [caption] : []), ...(hint ? [el('small', { className: 'hint', ariaHidden: 'true' }, hint)] : []));

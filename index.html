@@ -16,7 +16,7 @@
         <div class="bezel">
           <canvas id="screen" role="img" aria-label="Oscilloscope screen" aria-describedby="screen-text"></canvas>
           <p class="screen-reader" id="screen-text"></p>
-          <div class="notices"><div class="toast" id="toast" role="status" hidden></div><div class="toast" id="undo" role="status" hidden><span></span><button type="button">Undo <kbd></kbd></button></div></div>
+          <div class="notices" id="notices"><div class="toast" id="toast" role="status" hidden></div><div class="toast" id="undo" role="status" hidden><span></span><button type="button">Undo <kbd></kbd></button></div></div>
           <div class="overlay" id="help" role="region" aria-label="Help" aria-live="polite" hidden>
             <ul aria-label="Knobs">
               <li>Scroll, drag or use the arrow keys to turn a knob.</li>
@@ -27,8 +27,9 @@
               <li>Turn Entry to adjust the highlighted setting.</li>
             </ul>
             <ul aria-label="Keys">
-              <li>Press a channel key again to turn the channel off.</li>
+              <li>Press a channel key or Math again to turn it off.</li>
               <li>Press a softkey, or 1 to 6, to change a setting.</li>
+              <li>Press Back to close a menu and enlarge the grid.</li>
               <li>Press Zoom to spread out a part of the trace.</li>
               <li>Turn on Persistence in Display to keep old traces.</li>
               <li>Press Ctrl+Z while Undo shows to take back a setup key.</li>

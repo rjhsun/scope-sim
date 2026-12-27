@@ -83,7 +83,7 @@ function ask(): void {
 
 // ---------------------------------------------------------------- Setups
 
-const openMenu = buildMenus(state, changed, { isDark, setDark, clear: () => press('clear'), reset });
+const { open: openMenu, toggleMath } = buildMenus(state, changed, { isDark, setDark, clear: () => press('clear'), reset });
 
 const offerUndo = buildUndo(state, bench, ({ bench: before, ...saved }) => {
   Object.assign(state, saved);
@@ -206,7 +206,7 @@ function setDark(dark: boolean): void {
   try { localStorage.setItem(THEME, root.dataset.theme); } catch { /* Storage can be off. */ }
 }
 
-buildPanel(state, { changed, press, open: openMenu, autoScale, defaultSetup });
+buildPanel(state, { changed, press, open: openMenu, toggleMath, autoScale, defaultSetup });
 watch(() => { stale = true; });
 new ResizeObserver(fit).observe($('fit'));
 fit();

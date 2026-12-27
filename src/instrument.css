@@ -35,11 +35,13 @@
 .soft-labels button.active { background: linear-gradient(#2f68c4, #1d4488); }
 .soft-labels .none { background: #14171b; border-radius: 3px; cursor: default; }
 .soft-keys { position: absolute; left: 23px; top: 398px; width: 549px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
-.soft-keys .key { height: 19px; margin: 0 17px; border-radius: 9px; }
+.soft-keys .key { height: 19px; margin: 0 21px; border-radius: 9px; }
 /* The touch area fills the space around each key. */
 .key { position: relative; }
 .key::before { content: ""; position: absolute; inset: -4px; }
-.soft-keys .key::before { inset: -5px -18px -10px; }
+.soft-keys .key::before { inset: -5px -22px -10px; }
+#back { position: absolute; left: 11px; top: 398px; width: 27px; height: 19px; border-radius: 9px; padding: 0; font-size: 10px; font-weight: 600; z-index: 1; }
+#back::before { inset: -5px -2px -10px -8px; }
 .pop { position: absolute; bottom: 44px; min-width: 82px; max-height: 327px; padding: 3px; border-radius: 4px; background: #23282f; border: 1px solid #566070; color: #e4e9ef; font-size: 12.500px; z-index: 2; }
 .pop.wide { column-count: 4; column-gap: 2px; width: 384px; }
 .pop button { display: block; width: 100%; border: 0; background: none; color: inherit; text-align: left; padding: 3px 8px; border-radius: 3px; line-height: 1.300; white-space: nowrap; }
@@ -48,6 +50,8 @@
 .pop button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 /* Notices share the line with the menu name, so they never cover a trace. */
 .notices { position: absolute; right: 12px; top: 325px; display: flex; gap: 6px; z-index: 1; }
+/* Without a menu, the screen is taller. */
+.notices.low { top: 363px; }
 .toast { height: 17px; padding: 0 8px; border-radius: 4px; background: #2b323b; color: #fff; font-size: 12px; line-height: 17px; white-space: nowrap; }
 #undo { padding-right: 0; display: flex; gap: 9px; }
 #undo button { position: relative; padding: 0 10px; border: 0; border-radius: 0 4px 4px 0; background: #2f68cf; color: #fff; font-weight: 600; line-height: 17px; }
@@ -77,17 +81,22 @@
 #g-setup, #g-run { display: grid; grid-auto-rows: 1fr; gap: 7px; padding: 14px 5px 8px; }
 #g-setup .key { font-size: 11.500px; }
 #g-run .key { padding: 0; font-size: 12px; font-weight: 600; }
-#g-entry, #g-tools { display: flex; align-items: center; justify-content: space-evenly; }
+#g-entry, #g-tools { display: flex; justify-content: space-evenly; }
 /* The knobs stand above those of channels 1 and 2. */
 #g-horizontal { display: grid; grid-template-columns: 82px 78px 1fr; align-items: center; justify-items: center; padding-top: 8px; }
-#g-entry { padding-top: 8px; }
-#g-tools { padding: 4px 3px 0; }
+#g-entry { align-items: flex-end; padding-bottom: 2px; }
+#g-entry .knob-box { gap: 4px; }
+#g-tools { align-items: center; padding: 4px 3px 0; }
 /* These keys line up with those of Setup and Run. */
 .stack { align-self: stretch; display: grid; grid-auto-rows: 1fr; gap: 7px; padding: 6px 0 8px; }
 .stack .key { width: 58px; }
 #g-tools .key { width: 60px; height: 28px; font-size: 12px; }
 /* What a push does, in small print as on a real panel. */
 .hint { font-size: 9.500px; line-height: 1; color: var(--print); white-space: nowrap; }
+/* Between the knobs of channels 2 and 3. */
+.hint.shared { position: absolute; left: 149px; width: 24px; line-height: 10px; text-align: center; }
+.hint.fine { top: 13px; }
+.hint.zero { top: 124px; }
 /* The arrow marks what Entry can turn. */
 .turn { display: inline-block; width: 9px; height: 9px; margin-right: 3px; vertical-align: -0.500px; }
 .turn[hidden] { display: none; }
@@ -109,6 +118,8 @@ h2 .turn { margin: 0 0 0 4px; }
 .key:active { transform: translateY(1px); box-shadow: inset 0 2px 3px #0005; }
 .key.lit { background: var(--lamp, #ffdf80); color: #111318; border-color: #0006; box-shadow: none; }
 .key.dim { background: linear-gradient(#0000 74%, var(--lamp) 74% 90%, #0000 90%), linear-gradient(var(--key-top), var(--key-low)); padding-bottom: 5px; }
+/* Its name stays level with those of its neighbors. */
+#g-tools .key.dim { background: linear-gradient(#0000 80%, var(--lamp) 80% 94%, #0000 94%), linear-gradient(var(--key-top), var(--key-low)); padding-bottom: 0; }
 
 /* Molded knobs. The grip and pointer turn, and the light stays put. */
 .knob-box { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; line-height: 1; color: var(--print); }

@@ -41,6 +41,10 @@ export interface Acquire {
 /** Math uses the volts that the learner reads, so probe ratios count. */
 export interface MathTrace {
   op: 'Off' | 'A + B' | 'A − B' | 'A × B' | 'FFT';
+  /** The function that the Math key turns on again. */
+  last: 'A + B' | 'A − B' | 'A × B' | 'FFT';
+  /** Whether the trace was on before. Its first scale comes from the channels. */
+  used: boolean;
   a: number;
   b: number;
   /** Units per division. */
@@ -98,7 +102,7 @@ export const defaults = (): Settings => ({
   trigger: { type: 'Edge', source: 0, slope: 'Rising', polarity: 'Positive', when: 'Shorter', width: 1e-7, level: 0, mode: 'Auto', coupling: 'DC', holdoff: SHORTEST_HOLDOFF, ext: 1 },
   memory: 1e5,
   acquire: { mode: 'Sample', count: 16 },
-  math: { op: 'Off', a: 0, b: 1, scale: 1, pos: 0, span: 0, center: 0, db: 10, top: 20, window: 'Hann' },
+  math: { op: 'Off', last: 'A + B', used: false, a: 0, b: 1, scale: 1, pos: 0, span: 0, center: 0, db: 10, top: 20, window: 'Hann' },
   measures: [],
   cursors: { on: false, source: 0, x: [-2.5e-4, 2.5e-4], y: [-2, 2] },
   display: { trace: 80, grid: 50, persist: false },

@@ -5,7 +5,7 @@ import { widenSpan } from '../scope/spectrum';
 import { $, el, key, toast, watch } from './dom';
 import { knob } from './knob';
 import { shownLevel, turnLevel } from './level';
-import { COLORS, SOURCES, shownVolts } from './screen';
+import { COLORS, MATH_COLOR, SOURCES, shownVolts } from './screen';
 import { menuName } from './state';
 import { columnX } from './tags';
 import type { Menu, PanelState } from './state';
@@ -14,18 +14,31 @@ export interface PanelActions {
   changed: () => void;
   press: (command: Command) => void;
   open: (menu: Menu) => void;
+  toggleMath: () => void;
   autoScale: () => void;
   defaultSetup: () => void;
 }
 
-export function buildPanel(state: PanelState, { changed, press, open, autoScale, defaultSetup }: PanelActions): void {
+export function buildPanel(state: PanelState, { changed, press, open, toggleMath, autoScale, defaultSetup }: PanelActions): void {
   const settings = () => state.settings;
+
+  /** A key that stays lit in the color of its trace while the trace is on. */
+  const traceKey = (label: string, act: () => void, color: string, on: () => boolean, props = {}) => {
+    const made = key(label, act, props);
+    made.style.setProperty('--lamp', color);
+    watch(() => {
+      made.classList.toggle('lit', on());
+      made.classList.toggle('dim', !on());
+      made.ariaPressed = String(on());
+    });
+    return made;
+  };
 
   // Setup
   $('g-setup').append(key('Auto Scale', autoScale), key('Default Setup', defaultSetup));
 
   // Horizontal. The knobs work on the zoomed part while Zoom is on.
-  const menuKey = (name: 'measure' | 'cursors' | 'math' | 'acquire' | 'display' | 'utility') => {
+  const menuKey = (name: 'measure' | 'cursors' | 'acquire' | 'display' | 'utility') => {
     const made = key(menuName(name), () => open(name));
     watch(() => { made.classList.toggle('lit', state.menu === name || (name === 'utility' && (state.menu === 'help' || state.menu === 'reset'))); });
     return made;
@@ -85,26 +98,20 @@ export function buildPanel(state: PanelState, { changed, press, open, autoScale,
   $('g-run').append(run, single);
 
   // Tools
-  $('g-tools').append(...(['measure', 'cursors', 'math', 'display', 'utility'] as const).map(menuKey));
+  const math = traceKey('Math', toggleMath, MATH_COLOR, () => settings().math.op !== 'Off');
+  $('g-tools').append(menuKey('measure'), menuKey('cursors'), math, menuKey('display'), menuKey('utility'));
 
-  // Vertical
   // Vertical
   for (let i = 0; i < 4; i++) {
     const channel = () => settings().channels[i]!;
     const name = `CH${i + 1}`;
-    const button = key(String(i + 1), () => {
+    const button = traceKey(String(i + 1), () => {
       // The first press opens the menu of a channel, and the next one turns the channel off.
       channel().on = !(channel().on && state.menu === i);
       state.selected = i;
       open(i);
       changed();
-    }, { ariaLabel: `Channel ${i + 1}` });
-    button.style.setProperty('--lamp', COLORS[i]!);
-    watch(() => {
-      button.classList.toggle('lit', channel().on);
-      button.classList.toggle('dim', !channel().on);
-      button.ariaPressed = String(channel().on);
-    });
+    }, COLORS[i]!, () => channel().on, { ariaLabel: `Channel ${i + 1}` });
     $('g-vertical').append(el('div', { className: 'column' }, knob({
       name: `Channel ${i + 1} volts per division`, size: 58, marks: 'volts', color: COLORS[i]!, fine: () => state.fine.channels[i]!,
       text: () => `${si(shownVolts(settings(), i), 'V')} per division`,
@@ -125,6 +132,9 @@ export function buildPanel(state: PanelState, { changed, press, open, autoScale,
       push: () => { channel().pos = 0; changed(); },
     })));
   }
+
+  // One print serves all four channels, as on a real panel.
+  $('g-vertical').append(...['Fine', 'Zero'].map((what) => el('small', { className: `hint shared ${what.toLowerCase()}`, ariaHidden: 'true' }, 'Push', el('br'), what)));
 
   // Trigger
   const menu = key('Menu', () => open('trigger'), { title: 'Trigger menu' });

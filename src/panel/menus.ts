@@ -2,6 +2,7 @@ import { clamp, reading, si, step125 } from '../number';
 import { MEASURES, isPaired } from '../scope/measure';
 import type { MeasureType } from '../scope/measure';
 import { PULSE_LIMITS, SHORTEST_HOLDOFF, detail } from '../scope/settings';
+import type { Settings } from '../scope/settings';
 import { WINDOWS, clampCenter, spanOf, startSpan, turnSpan } from '../scope/spectrum';
 import type { WindowName } from '../scope/spectrum';
 import { cursorAxes, fetchCursor, inHertz, mathUnit, placeCursors } from './cursors';
@@ -77,8 +78,14 @@ export interface PageActions {
   reset: () => void;
 }
 
-/** Build the softkeys and the Entry knob. The result opens a menu. */
-export function buildMenus(state: PanelState, changed: () => void, { isDark, setDark, clear, reset }: PageActions): (menu: Menu) => void {
+export interface Menus {
+  open: (menu: Menu) => void;
+  /** Press the Math key. */
+  toggleMath: () => void;
+}
+
+/** Build the softkeys, Back and the Entry knob. */
+export function buildMenus(state: PanelState, changed: () => void, { isDark, setDark, clear, reset }: PageActions): Menus {
   const pop = $('pop');
   /** What had the focus before the list took it. */
   let origin: HTMLElement | null = null;
@@ -87,6 +94,8 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
   let page = 0;
   /** The part of Help on show. */
   let topic = 0;
+  /** The menu that Back opens again. */
+  let closed: Menu = 0;
   let timer = 0;
   /** What the Measure menu adds next. */
   const next: { source: number; type: MeasureType; to: number } = { source: 0, type: 'Frequency', to: 1 };
@@ -118,6 +127,27 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
     },
   });
 
+  /** A new function starts with a scale that suits its channels. The same one keeps its scale and position. */
+  function setMath(op: Settings['math']['op'], fresh = true): void {
+    const { settings } = state;
+    const { math, cursors } = settings;
+    const before = inHertz(settings);
+    math.op = op;
+    if (op !== 'Off' && fresh) {
+      const [a, b] = [shownVolts(settings, math.a), shownVolts(settings, math.b)];
+      Object.assign(math, { last: op, used: true, pos: 0, scale: clamp(op === 'A × B' ? a * b : a, ...MATH_LIMITS) });
+      if (op === 'FFT' && !math.span) startSpan(math, state.rate, settings.tdiv);
+    }
+    if (cursors.source === 4) placeCursors(detail(settings), state.rate, before !== inHertz(settings));
+  }
+  /** Like a channel key, the first press turns the trace on and opens its menu. The next one turns the trace off. */
+  function toggleMath(): void {
+    const { op, last, used } = state.settings.math;
+    if (op === 'Off') setMath(last, !used); else if (state.menu === 'math') setMath('Off');
+    open('math');
+    changed();
+  }
+
   function itemsOf(): (Item | undefined)[] {
     const { settings, menu } = state;
     const { trigger, channels, math, acquire, cursors, display } = settings;
@@ -131,6 +161,7 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
       ];
     }
     switch (menu) {
+      case 'none': return [];
       case 'trigger': return [
         field('Trigger type', trigger, 'type', ['Edge', 'Pulse width']),
         then(field('Source', trigger, 'source', [0, 1, 2, 3, 4, 5], SOURCES), () => limitLevel(settings)),
@@ -168,13 +199,10 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
         ];
       }
       case 'math': return [
-        followed(then(field('Function', math, 'op', ['Off', 'A + B', 'A − B', 'A × B', 'FFT']), () => {
-          const [a, b] = [shownVolts(settings, math.a), shownVolts(settings, math.b)];
-          Object.assign(math, { pos: 0, scale: clamp(math.op === 'A × B' ? a * b : a, ...MATH_LIMITS) });
-          if (math.op === 'FFT' && !math.span) startSpan(math, state.rate, settings.tdiv);
-        }), () => cursors.source === 4),
-        field(math.op === 'FFT' ? 'Source' : 'Source A', math, 'a', [0, 1, 2, 3], CHANNELS),
-        ...(math.op === 'FFT' ? [
+        // A new function turns the trace on.
+        then(field('Function', math, 'last', ['A + B', 'A − B', 'A × B', 'FFT']), () => setMath(math.last)),
+        field(math.last === 'FFT' ? 'Source' : 'Source A', math, 'a', [0, 1, 2, 3], CHANNELS),
+        ...(math.last === 'FFT' ? [
           { label: 'Span', slow: true, text: () => (math.span ? si(math.span, 'Hz') : 'Full'), turn: (n: number) => turnSpan(math, state.rate, settings.tdiv, n) },
           { label: 'Center', slow: !state.fine.center, text: () => si(spanOf(math, state.rate).center, 'Hz'), turn: turnCenter, push: () => { state.fine.center = !state.fine.center; toast(state.fine.center ? 'Fine center' : 'Coarse center'); } },
           { label: 'Scale', slow: true, text: () => `${math.db} dB/`, turn: (n: number) => { math.db = clamp(step125(math.db, -n), 1, 20); } },
@@ -204,8 +232,6 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
       ];
       case 'help': return [
         ...HELP.map((label, i) => ({ label, on: () => topic === i, press: () => { topic = i; } })),
-        undefined, undefined,
-        { label: 'Back', press: () => open('utility') },
       ];
       // The third softkey stays empty, so a double press on Reset does not confirm it.
       case 'reset': return [
@@ -327,12 +353,14 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
       soft.ariaPressed = on === undefined ? null : String(on);
       soft.ariaLabel = item ? `${menuName(state.menu)} ${item.label}${text && `, ${text}`}` : `Softkey ${i + 1}, unused`;
     });
+    $('soft-labels').hidden = state.menu === 'none';
+    $('notices').classList.toggle('low', state.menu === 'none');
     $('help').hidden = state.menu !== 'help';
     [...$('help').children].forEach((each, i) => { (each as HTMLElement).hidden = i !== topic; });
     $('confirm').hidden = state.menu !== 'reset';
   });
   document.addEventListener('pointerdown', ({ target }) => {
-    if (!(target instanceof Element && target.closest('#pop, #soft-keys, #soft-labels, #g-entry'))) hide();
+    if (!(target instanceof Element && target.closest('#pop, #back, #soft-keys, #soft-labels, #g-entry'))) hide();
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
@@ -349,7 +377,7 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
   const slow = () => { if (state.menu === 'help') return true; const item = keys()[active ?? 0]; return isChoice(item) || Boolean(item && 'slow' in item && item.slow); };
   $('g-entry').querySelector('h2')!.append(el('span', { className: 'turn', innerHTML: TURN }));
   $('g-entry').append(knob({
-    name: 'Entry', size: 46, color: 'light-dark(#4b535d, #e3e8ee)', quick: true, list: slow, turn,
+    name: 'Entry', size: 36, hint: 'Push Select', color: 'light-dark(#4b535d, #e3e8ee)', quick: true, list: slow, turn,
     push: () => {
       hide();
       const item = active === null ? undefined : keys()[active];
@@ -357,6 +385,14 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
     },
     text: () => { if (state.menu === 'help') return `Help, ${HELP[topic]}`; const item = keys()[active ?? 0]; return item ? `${item.label}, ${textOf(item)}` : ''; },
   }));
+
+  // Back leaves a list, then Help or the question before a reset, and then the menu. The next press brings the menu back.
+  $('soft-keys').before(key('Back', () => {
+    if (!pop.hidden) hide();
+    else if (state.menu === 'help' || state.menu === 'reset') open('utility');
+    else if (state.menu === 'none') open(closed);
+    else { closed = state.menu; open('none'); }
+  }, { id: 'back' }));
 
   function open(menu: Menu): void {
     // A new readout starts with the channel that was pressed last.
@@ -366,5 +402,5 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
     page = 0;
     hide();
   }
-  return open;
+  return { open, toggleMath };
 }

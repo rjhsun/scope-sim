@@ -2,8 +2,8 @@ import type { Bench } from '../bench/bench';
 import type { Mode } from '../scope/scope';
 import type { Settings } from '../scope/settings';
 
-/** A channel number from 0 to 3, or a named menu. */
-export type Menu = number | 'trigger' | 'measure' | 'cursors' | 'math' | 'acquire' | 'display' | 'utility' | 'help' | 'reset';
+/** A channel number from 0 to 3, a named menu, or none after Back. */
+export type Menu = number | 'trigger' | 'measure' | 'cursors' | 'math' | 'acquire' | 'display' | 'utility' | 'help' | 'reset' | 'none';
 export const menuName = (menu: Menu): string => (typeof menu === 'number' ? `Channel ${menu + 1}` : menu[0]!.toUpperCase() + menu.slice(1));
 
 /** What an undo brings back. */

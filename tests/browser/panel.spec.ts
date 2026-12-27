@@ -40,7 +40,7 @@ test('fits the window, and every challenge fits its card', async ({ page }) => {
 test('controls stay apart, and every name fits its key', async ({ page }) => {
   const problems = await page.evaluate(() => {
     const name = (each: Element) => each.getAttribute('aria-label') || each.textContent?.trim() || each.parentElement!.textContent!.trim();
-    const parts = [...document.querySelectorAll('.scope .key, .scope .knob, .bnc svg, .bnc span, .plate, .socket, #layer-names .off-board')].map((each) => ({ name: `${each.classList[0] ?? each.tagName} ${name(each)}`, box: each.getBoundingClientRect() }));
+    const parts = [...document.querySelectorAll('.scope .key, .scope .knob, .hint:not(.shared), .bnc svg, .bnc span, .plate, .socket, #layer-names .off-board')].map((each) => ({ name: `${each.classList[0] ?? each.tagName} ${name(each)}`, box: each.getBoundingClientRect() }));
     const found: string[] = [];
     parts.forEach((a, i) => {
       for (const b of parts.slice(i + 1)) {
@@ -255,6 +255,93 @@ test('the grid makes room for readouts only when there are some', async ({ page 
   await expect.poll(() => line(narrow)).toBe(true);
 });
 
+/** Height of the screen, and where the lines across its grid lie. */
+const lines = (page: Page) => page.evaluate(() => {
+  const canvas = document.querySelector<HTMLCanvasElement>('#screen')!;
+  const height = canvas.offsetHeight;
+  const small = Object.assign(document.createElement('canvas'), { width: 549, height });
+  const pen = small.getContext('2d')!;
+  pen.drawImage(canvas, 0, 0, 549, height);
+  const { data } = pen.getImageData(30, 0, 200, height);
+  const found: number[] = [];
+  for (let y = 0; y < height; y++) {
+    let count = 0;
+    for (let x = 0; x < 200; x++) if (data[(y * 200 + x) * 4 + 2]! > 30) count++;
+    if (count > 190 && found.at(-1) !== y - 1) found.push(y);
+  }
+  return { height, top: found[0]!, bottom: found.at(-1)! };
+});
+
+test('Back closes a menu, which enlarges the grid, and opens it again', async ({ page }) => {
+  const [back, labels, coupling] = [key(page, 'Back'), page.locator('#soft-labels'), key(page, 'Channel 1 Coupling, DC')];
+  // The heading of the menu is a line too, just below the grid.
+  await expect.poll(async () => (await lines(page)).height).toBe(337);
+  await press(back);
+  await expect(labels).toBeHidden();
+  await expect.poll(async () => (await lines(page)).height).toBe(375);
+  const { top, bottom } = await lines(page);
+  expect(bottom - top).toBeGreaterThan(325);
+  // The softkeys rest while no menu is open, and a notice stays below the grid.
+  await page.keyboard.press('1');
+  for (const each of ['ArrowUp', 'Enter']) await dial(page, 'Entry').press(each);
+  await dial(page, TIME).press('Enter');
+  const [notice, glass] = [(await page.locator('#toast').boundingBox())!, (await page.locator('#screen').boundingBox())!];
+  const size = glass.height / 375;
+  expect(notice.y).toBeGreaterThan(glass.y + bottom * size);
+  expect(notice.y + notice.height).toBeLessThan(glass.y + glass.height + size);
+  await press(back);
+  await expect(coupling).toBeVisible();
+  await expect.poll(async () => (await lines(page)).height).toBe(337);
+
+  // A list closes first, and any menu key opens a menu again.
+  await press(key(page, 'Menu'));
+  await press(key(page, 'Trigger Slope, Rising'));
+  await expect(page.locator('#pop')).toBeVisible();
+  await press(back);
+  await expect(page.locator('#pop')).toBeHidden();
+  await expect(labels).toBeVisible();
+  await press(back);
+  await expect(labels).toBeHidden();
+  await press(key(page, 'Display'));
+  await expect(labels).toBeVisible();
+});
+
+test('Math works like a channel key and stays lit while its trace is on', async ({ page }) => {
+  const math = key(page, 'Math');
+  await expect(math).toHaveAttribute('aria-pressed', 'false');
+  await press(math);
+  await expect(math).toHaveClass(/lit/);
+  await expect(key(page, 'Math Function, A + B')).toBeVisible();
+  await press(key(page, 'Channel 1'));
+  await expect(math).toHaveClass(/lit/);
+
+  // The first press comes back to the menu, and the next one turns the trace off. Its position stays.
+  await press(math);
+  await expect(math).toHaveAttribute('aria-pressed', 'true');
+  await press(key(page, 'Math Position, 0.0 div'));
+  await dial(page, 'Entry').press('ArrowUp');
+  const position = page.locator('#soft-keys').getByRole('button', { name: /^Math Position/ });
+  await expect(position).not.toHaveAccessibleName('Math Position, 0.0 div');
+  const moved = (await position.getAttribute('aria-label'))!;
+  await press(math);
+  await expect(math).toHaveAttribute('aria-pressed', 'false');
+  await press(math);
+  await expect(position).toHaveAccessibleName(moved);
+  await press(key(page, 'Math Function, A + B'));
+  await press(page.locator('#pop').getByRole('menuitemradio', { name: 'FFT' }));
+  await expect(key(page, 'Math Window, Hann').or(key(page, 'Math More, 1 of 2'))).toBeVisible();
+  await press(math);
+  await expect(math).toHaveAttribute('aria-pressed', 'false');
+  // It turns on again with the same function, and a setup key forgets it.
+  await press(math);
+  await expect(key(page, 'Math Function, FFT')).toBeVisible();
+  await expect(math).toHaveAttribute('aria-pressed', 'true');
+  await press(key(page, 'Default Setup'));
+  await expect(math).toHaveAttribute('aria-pressed', 'false');
+  await press(math);
+  await expect(key(page, 'Math Function, A + B')).toBeVisible();
+});
+
 test('a softkey switches the trigger mode', async ({ page }) => {
   await press(key(page, 'Menu'));
   await press(key(page, 'Trigger Mode, Auto'));
@@ -291,6 +378,13 @@ test('Persistence keeps old traces until Clear or a new scale', async ({ page })
   await expect.poll(lit).toBeGreaterThan(1.6 * one);
   await press(key(page, 'Run / Stop'));
   await expect(screen(page)).toHaveText(/^Stopped\./);
+  expect(await lit()).toBeGreaterThan(1.6 * one);
+  // The grid grows without a menu, and the old traces grow with it.
+  await press(key(page, 'Back'));
+  await expect.poll(async () => (await lines(page)).height).toBe(375);
+  expect(await lit()).toBeGreaterThan(1.6 * one);
+  await press(key(page, 'Back'));
+  await expect.poll(async () => (await lines(page)).height).toBe(337);
   expect(await lit()).toBeGreaterThan(1.6 * one);
   await press(key(page, 'Display Clear'));
   await expect.poll(lit).toBeLessThan(0.1 * one);
@@ -404,7 +498,7 @@ test('Help shows on the screen while a knob turns', async ({ page }) => {
   await dial(page, 'Entry').press('ArrowDown');
   await expect(help.getByRole('list', { name: 'Keys' })).toBeVisible();
 
-  await press(key(page, 'Help Back'));
+  await press(key(page, 'Back'));
   await expect(help).toBeHidden();
   await press(key(page, 'Utility Help, Controls'));
   await press(key(page, 'Measure'));

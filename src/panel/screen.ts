@@ -13,7 +13,7 @@ import type { Menu } from './state';
 
 export const COLORS = ['#ffd83d', '#55e070', '#55aeff', '#ff76ad', '#c5cbd4'] as const;
 export const SOURCES = ['CH1', 'CH2', 'CH3', 'CH4', 'EXT', 'Line'] as const;
-const MATH_COLOR = '#c9a2ff';
+export const MATH_COLOR = '#c9a2ff';
 const TRIGGER_COLOR = '#ffb25e';
 /** No channel, trigger or math color, so a cursor never passes for one of them. */
 const CURSOR_COLOR = '#f2f5f8';
@@ -29,6 +29,8 @@ const SHORT: Partial<Record<MeasureType, string>> = {
 
 const LABEL = '11.500px system-ui';
 export const SCREEN = { w: 549, h: 337 };
+/** The screen grows by the height of the softkey labels while no menu is open. The grid leaves room for a message below it. */
+const GROWTH = { screen: 38, grid: 34 };
 /** The side column with the readouts takes the difference between the two widths. */
 const GRID = { x: 20, y: 30, h: 293, wide: 515, narrow: 405 };
 const STATE_COLORS: Record<State, string> = { Stop: '#ff8b80', Wait: '#ffd83d', Auto: '#ffd83d', Triggered: '#6fe58a' };
@@ -36,8 +38,9 @@ const STATE_COLORS: Record<State, string> = { Stop: '#ff8b80', Wait: '#ffd83d', 
 /** The place of a grid on the screen. Every grid starts at the same place on the left. */
 export interface Area { y: number; w: number; h: number }
 /** The grid for the whole sweep, and one below it for the part that Zoom spreads out. */
-export function areasOf({ zoom, cursors, math, measures }: Settings): { whole: Area; part: Area | null } {
-  const { y, h, wide, narrow } = GRID;
+export function areasOf({ zoom, cursors, math, measures }: Settings, growth = 0): { whole: Area; part: Area | null } {
+  const { y, wide, narrow } = GRID;
+  const h = GRID.h + growth;
   const w = cursors.on || math.op !== 'Off' || measures.length ? narrow : wide;
   // The scale of the zoomed part goes between the two.
   return zoom.on ? { whole: { y, w, h: 104 }, part: { y: y + 121, w, h: h - 121 } } : { whole: { y, w, h }, part: null };
@@ -51,7 +54,7 @@ export interface Picture {
   traces: Trace[];
   /** The same sweeps on the time scale of Zoom. */
   zoom: Trace[] | null;
-  /** The old traces that Persistence keeps. */
+  /** The old traces that Persistence keeps, drawn for a screen with a menu. */
   history: HTMLCanvasElement | null;
   /** The channel on top. */
   selected: number;
@@ -90,14 +93,17 @@ export function addTraces(canvas: HTMLCanvasElement, density: number, { whole, p
 
 export function draw(canvas: HTMLCanvasElement, density: number, picture: Picture): void {
   const { settings, frame, traces, zoom, menu } = picture;
-  const [width, height] = [Math.round(SCREEN.w * density), Math.round(SCREEN.h * density)];
+  const growth = menu === 'none' ? GROWTH : { screen: 0, grid: 0 };
+  const tall = SCREEN.h + growth.screen;
+  const [width, height] = [Math.round(SCREEN.w * density), Math.round(tall * density)];
   if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+  canvas.style.height = `${tall}px`;
   const g = canvas.getContext('2d')!;
   g.setTransform(density, 0, 0, density, 0, 0);
   g.globalAlpha = 1;
   g.fillStyle = '#000';
-  g.fillRect(0, 0, SCREEN.w, SCREEN.h);
-  const { whole, part } = areasOf(settings);
+  g.fillRect(0, 0, SCREEN.w, tall);
+  const { whole, part } = areasOf(settings, growth.grid);
   drawWindow(g, picture, settings, traces, whole);
   if (part) {
     drawWindow(g, picture, detail(settings), zoom ?? [], part);
@@ -144,7 +150,11 @@ function drawWindow(g: CanvasRenderingContext2D, picture: Picture, settings: Set
   g.clip();
   if (history) {
     g.globalAlpha = (display.trace / 100) * KEPT;
-    g.drawImage(history, 0, 0, SCREEN.w, SCREEN.h);
+    // The grid may have grown since, so stretch the old traces to fit.
+    const { whole: before, part } = areasOf(picture.settings);
+    const { y, h } = (whole ? before : part) ?? before;
+    const [across, down] = [history.width / SCREEN.w, history.height / SCREEN.h];
+    g.drawImage(history, GRID.x * across, y * down, area.w * across, h * down, GRID.x, area.y, area.w, area.h);
   }
   g.lineJoin = 'round';
   const layer = ({ channel }: Trace) => (channel === 4 ? 2 : Number(channel === selected));
@@ -178,6 +188,12 @@ function drawWindow(g: CanvasRenderingContext2D, picture: Picture, settings: Set
     g.beginPath(); g.moveTo(2, y - 6); g.lineTo(12, y - 6); g.lineTo(18, y); g.lineTo(12, y + 6); g.lineTo(2, y + 6); g.fill();
     g.fillStyle = '#000';
     g.fillText(name, 8, y + 0.5);
+    // A ground symbol tells that the marker shows 0 V. At the edge of the grid, 0 V may lie beyond it.
+    if (name === 'M' || y <= area.y || y > area.y + area.h - 15) return;
+    g.strokeStyle = color; g.lineWidth = 1.3;
+    g.beginPath(); g.moveTo(8, y + 6); g.lineTo(8, y + 9.5);
+    for (const [half, down] of [[5, 9.5], [3.2, 12], [1.4, 14.5]] as const) { g.moveTo(8 - half, y + down); g.lineTo(8 + half, y + down); }
+    g.stroke();
   });
   g.fillStyle = TRIGGER_COLOR;
   const mark = clamp(GRID.x + (0.5 - delay / (10 * tdiv)) * area.w, GRID.x, GRID.x + area.w);
@@ -276,10 +292,12 @@ function drawCursors(g: CanvasRenderingContext2D, settings: Settings, rate: numb
 }
 
 /** The name of the open menu, above its softkeys. */
-function drawHeading(g: CanvasRenderingContext2D, { channels }: Settings, menu: Menu): void {
-  g.fillStyle = typeof menu === 'number' ? COLORS[menu]! : '#cfd6df';
+function drawHeading(g: CanvasRenderingContext2D, { channels, math }: Settings, menu: Menu): void {
+  if (menu === 'none') return;
+  g.fillStyle = typeof menu === 'number' ? COLORS[menu]! : menu === 'math' ? MATH_COLOR : '#cfd6df';
+  const off = typeof menu === 'number' ? !channels[menu]!.on : menu === 'math' && math.op === 'Off';
   g.font = '600 11px system-ui';
-  const heading = `${menuName(menu)}${typeof menu === 'number' && !channels[menu]!.on ? ', off' : ''}`;
+  const heading = `${menuName(menu)}${off ? ', off' : ''}`;
   g.fillText(heading, 2, 330.5);
   const { width } = g.measureText(heading);
   g.globalAlpha = 0.45;

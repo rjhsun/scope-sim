@@ -64,13 +64,14 @@ The sample rate falls when the memory cannot fill the screen at full speed. The 
 | Trigger menu | Edge or pulse width, source, slope or polarity, time limit, Auto or Normal mode, coupling, holdoff. EXT has its own 1x or 10x probe ratio |
 | Measure | Up to 4 readouts, added and cleared from softkeys. Delay and phase add a Source 2 |
 | Cursors | Two time and two voltage cursors on a channel or the math trace, with ΔX, 1/ΔX and ΔY. Each difference is the second cursor minus the first |
-| Math | One trace with add, subtract, multiply or FFT, plus scale and position. Sources work while their channels are off |
+| Math | One trace with add, subtract, multiply or FFT, plus scale and position. The key works and lights up like a channel key. Sources work while their channels are off |
 | Acquire | Sample, peak detect or averaging over 4 to 256 sweeps, and memory depth |
 | Display | Trace and grid brightness, persistence, Clear |
 | Utility | Help, Theme and Reset. Help and the question before a reset show on the screen of the scope |
+| Back | Closes a list, Help or the open menu. Another press opens the menu again |
 | Entry | One knob that adjusts the highlighted softkey. Push to accept, to step to the next cursor or to switch the FFT center to fine steps |
 
-Print what a push does below the Horizontal knobs and Level. The Vertical knobs work the same way and have no room for a label. A curved arrow marks Entry and every softkey that it can turn.
+Print what a push does below the Horizontal knobs, Level and Entry. The Vertical knobs share two labels between channels 2 and 3. A curved arrow marks Entry and every softkey that it can turn.
 
 Zoom shows the whole sweep in the upper part of the screen, with a box around the part that it spreads out below. It starts with the middle fifth. The Horizontal knobs then work on that part, which stays inside the sweep. The main time scale moves only with Zoom off. Cursors belong to the part. Readings do too, and come from the whole sweep when the part holds too little for them. A spectrum shows only in the upper grid. Auto Scale, Default Setup and Reset turn Zoom off.
 
@@ -82,7 +83,9 @@ Auto Scale turns on each channel that carries more than 10 mV peak to peak at th
 
 The number keys 1 to 6 press the softkeys. Arrow keys move through an open list, and Escape returns to the key that opened it. Escape also leaves Help and the question before a reset.
 
-A menu with more than six settings uses its last softkey for the next page. A softkey list stays open until a choice, Escape or a press elsewhere. A cursor that is off the screen returns to the nearest edge when its softkey is pressed.
+A menu with more than six settings uses its last softkey for the next page. The screen and its grid grow into the space of the softkeys while no menu is open. Old traces that Persistence keeps grow with them.
+
+A softkey list stays open until a choice, Escape or a press elsewhere. A cursor that is off the screen returns to the nearest edge when its softkey is pressed.
 
 Trigger sources are CH1 to CH4, EXT and Line. Trigger coupling is DC, low frequency reject or high frequency reject.
 
@@ -230,7 +233,7 @@ Allow 5 percent error by default, and widen it where the display cannot resolve 
 | |                           | Vertical                  Trigger   |
 | |                           | (O)   (O)   (O)   (O)     (level)   |
 | +---------------------------+ [1]   [2]   [3]   [4]     [Menu]    |
-|  [k1] [k2] [k3] [k4] [k5] [k6](o)   (o)   (o)   (o)     [Force]   |
+|B [k1] [k2] [k3] [k4] [k5] [k6](o)   (o)   (o)   (o)     [Force]   |
 |  ScopeSim  specs gnd o sq o    ◎     ◎     ◎     ◎     ◎ EXT      |
 +--------------------------------|-----|-----|-----|-----|---------+
 | Challenge | Generator | [Filter]      probes at rest               |
@@ -254,7 +257,7 @@ Keep the parts of the panel close to their size on a real scope, so nobody is su
 | Part | Real | Here |
 |---|---|---|
 | BNC jack, plug collar | 11 mm jack | 13 mm collar over each jack |
-| Large and small knobs | 16 to 18 mm, 12 mm | 18 mm, 12 mm |
+| Large and small knobs | 16 to 18 mm, 12 mm | 18 mm, 12 mm. Entry is 11 mm, so its label fits |
 | Menu keys | 12 by 7 mm | 18 by 9 mm, so the names fit and a finger can press them |
 | Run/Stop and Single | 18 by 12 mm | 19 by 10 mm |
 | Channel keys | 12 by 7 mm | 13 by 8 mm |
@@ -264,7 +267,7 @@ Three parts differ on purpose. Each input sits below its own knobs, so the input
 
 Keep the scope screen dark in both page themes. Help lists only the controls, in three parts with a softkey for each. It covers the lower part of the grid, so the readouts and part of the trace stay in view while a knob is tried. Show a short notice when the controls would shrink below 85 percent.
 
-The top line of the screen holds the scale, coupling, probe ratio, bandwidth limit and invert setting of each channel. It also holds the time scale, sample rate and delay, and the state, source and level of the trigger. The line above the softkeys names the open menu and holds the notices, so they never cover a trace. The trigger state reads Triggered, Auto, Wait or Stop. Cursors are near white, so they never pass for a channel. Label every readout with its channel number, so color is never the only cue. Keep a hidden text version of the screen for screen readers.
+The top line of the screen holds the scale, coupling, probe ratio, bandwidth limit and invert setting of each channel. It also holds the time scale, sample rate and delay, and the state, source and level of the trigger. The line above the softkeys names the open menu and holds the notices, so they never cover a trace. A ground symbol below the marker of each channel shows that it stands for 0 V. The trigger state reads Triggered, Auto, Wait or Stop. Cursors are near white, so they never pass for a channel. Label every readout with its channel number, so color is never the only cue. Keep a hidden text version of the screen for screen readers.
 
 Use the same channel color for the trace, knobs, button, probe and readouts.
 
