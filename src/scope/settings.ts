@@ -88,11 +88,31 @@ export interface Settings {
 }
 
 export const DIVISIONS = { across: 10, down: 8 };
-export const LIMITS = { tdiv: [5e-9, 0.1], scale: [2e-3, 5], pos: 8, level: 6, ext: 8 } as const;
+export const LIMITS = { tdiv: [5e-9, 0.1], scale: [2e-3, 5], level: 6, ext: 8 } as const;
 export const SHORTEST_HOLDOFF = 6e-8;
 /** Range of the pulse width trigger, in seconds. */
 export const PULSE_LIMITS = [1e-8, 1] as const;
 export const FASTEST_RATE = 1e9;
+
+/** How far 0 V moves from the center, in volts at the input, for scales up to a limit. These are the ranges of a Rigol DHO804. */
+const OFFSETS = [[0.065, 1], [0.27, 8], [2.75, 20], [Infinity, 100]] as const;
+/** Put 0 V somewhere, in divisions above the center, within the range of the scale. */
+export function moveTo(channel: Channel, pos: number): void {
+  const most = OFFSETS.find(([scale]) => channel.scale <= scale)![1] / channel.scale;
+  channel.pos = clamp(pos, -most, most);
+}
+/** A new scale spreads the trace out from 0 V, or from the edge of the screen that 0 V lies beyond. */
+export function rescale(channel: Channel, scale: number): void {
+  const { scale: before, pos } = channel;
+  const still = clamp(pos, -DIVISIONS.down / 2, DIVISIONS.down / 2);
+  channel.scale = scale;
+  moveTo(channel, still + ((pos - still) * before) / scale);
+}
+
+/** The Level knob moves in 20 steps for each division. */
+export const levelStep = ({ trigger, channels }: Settings): number => (channels[trigger.source]?.scale ?? 1 / trigger.ext) / 20;
+/** The nearest level that the knob can reach. */
+export const settle = (level: number, step: number): number => Math.round(level / step) * step + 0;
 
 export const defaults = (): Settings => ({
   channels: [0, 1, 2, 3].map((i) => ({ on: i === 0, scale: 1, pos: 0, ratio: 1, coupling: 'DC', limit: false, invert: false })),
@@ -120,9 +140,12 @@ export function detail(settings: Settings): Settings {
 /** Math also takes samples of its sources while their traces are off. */
 export const isAcquired = ({ channels, math }: Settings, i: number): boolean => channels[i]!.on || (math.op !== 'Off' && (math.a === i || (math.op !== 'FFT' && math.b === i)));
 
-/** Channels share the converters, and the memory has to cover the screen. */
-export function sampleRate(settings: Settings): number {
-  const { channels, memory, tdiv } = settings;
-  const on = channels.filter((_, i) => isAcquired(settings, i)).length;
-  return Math.min(FASTEST_RATE / (on > 2 ? 4 : on > 1 ? 2 : 1), memory / (DIVISIONS.across * tdiv));
+/** The rate of the converters, which the channels share. */
+function fullRate(settings: Settings): number {
+  const on = settings.channels.filter((_, i) => isAcquired(settings, i)).length;
+  return FASTEST_RATE / (on > 2 ? 4 : on > 1 ? 2 : 1);
 }
+/** The memory has to cover the screen. */
+export const sampleRate = (settings: Settings): number => Math.min(fullRate(settings), settings.memory / (DIVISIONS.across * settings.tdiv));
+/** Whether the memory keeps only some of what the converters take. */
+export const isThinned = (settings: Settings): boolean => sampleRate(settings) < 0.99 * fullRate(settings);

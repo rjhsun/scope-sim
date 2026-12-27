@@ -202,9 +202,9 @@ test('the run keys and setups work', async ({ page }) => {
   await press(key(page, 'Single'));
   await expect(screen(page)).toHaveText(/^Stopped\./);
   await press(key(page, 'Default Setup'));
-  await expect(screen(page)).toHaveText(/Channel 1 at 1\.00.V per division, DC coupling, 1x probe/);
+  await expect(screen(page)).toHaveText(/Channel 1 at 500.mV per division, DC coupling, 10x probe/);
   await press(key(page, 'Auto Scale'));
-  await expect(screen(page)).toHaveText(/^Triggered\. .*Channel 1 at (20|50)\.0.mV per division/);
+  await expect(screen(page)).toHaveText(/^Triggered\. 500.µs per division\. Channel 1 at 500.mV per division/);
 });
 
 test('Zoom spreads out a part, and the Horizontal knobs work on it', async ({ page }) => {
@@ -385,6 +385,36 @@ test('Entry waits until a softkey is pressed', async ({ page }) => {
   await expect(position).toHaveAccessibleName(moved);
 });
 
+test('a stopped scope rests until a control moves', async ({ page }) => {
+  await page.addInitScript(() => {
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, message: object) {
+      document.documentElement.dataset.asked = String(Number(document.documentElement.dataset.asked ?? 0) + 1);
+      send.call(this, message, {});
+    };
+  });
+  await page.reload();
+  const asked = () => page.evaluate(() => Number(document.documentElement.dataset.asked));
+  await connectInput(page);
+  await press(key(page, 'Run / Stop'));
+  await expect(screen(page)).toHaveText(/^Stopped\./);
+  const before = await asked();
+  await page.waitForTimeout(500);
+  expect(await asked()).toBeLessThan(before + 2);
+  await dial(page, TIME).press('ArrowDown');
+  await expect(screen(page)).toHaveText(/^Stopped\. 200.µs/);
+  await press(key(page, 'Run / Stop'));
+  await expect(screen(page)).toHaveText(/^Triggered\./);
+});
+
+test('Averages shows only while averaging', async ({ page }) => {
+  await press(key(page, 'Acquire'));
+  await expect(key(page, 'Acquire Averages, 16')).toHaveCount(0);
+  await press(key(page, 'Acquire Mode, Sample'));
+  await press(page.locator('#pop').getByRole('menuitemradio', { name: 'Average' }));
+  await expect(key(page, 'Acquire Averages, 16')).toBeVisible();
+});
+
 test('a softkey switches the trigger mode', async ({ page }) => {
   await press(key(page, 'Menu'));
   await press(key(page, 'Trigger Mode, Auto'));
@@ -464,10 +494,12 @@ test('the number and arrow keys work the softkeys', async ({ page }) => {
 test('Undo works by button and by Ctrl+Z', async ({ page }) => {
   const ratio = (value: string) => page.getByRole('button', { name: `Channel 1 Probe, ${value}`, exact: true });
   for (const undo of [() => press(page.locator('#undo button')), () => page.keyboard.press('Control+z')]) {
+    await press(ratio('10x'));
     await press(key(page, 'Default Setup'));
-    await expect(ratio('1x')).toBeVisible();
-    await undo();
     await expect(ratio('10x')).toBeVisible();
+    await undo();
+    await expect(ratio('1x')).toBeVisible();
+    await press(ratio('1x'));
     await expect(page.locator('#undo')).toBeHidden();
   }
 });
@@ -493,13 +525,15 @@ test('challenge 1 can be solved by following its hints', async ({ page }) => {
   await press(check);
   await expect(verdict).toHaveText('Connect the tip of probe 1 to the square wave terminal first.');
   await connect(page, 'Probe 1 tip', 'Scope square wave');
+  await press(check);
+  await expect(verdict).toHaveText('Connect the ground clip of probe 1 too.');
   await connect(page, 'Probe 1 ground clip', 'Scope GND');
   const screw = dial(page, 'Probe 1 compensation screw');
   await expect(async () => {
     await check.press('Enter');
     const hint = await verdict.textContent();
-    if (hint?.endsWith('down.')) await screw.press('ArrowDown');
-    if (hint?.endsWith('up.')) await screw.press('ArrowUp');
+    if (hint?.includes('overshoot')) await screw.press('ArrowDown');
+    if (hint?.includes('round')) await screw.press('ArrowUp');
     expect(hint).toBe('Correct.');
   }).toPass({ intervals: [20], timeout: 20_000 });
   await expect(page.locator('#challenge-pick option').nth(1)).toHaveText('1. Compensate a probe ✓');

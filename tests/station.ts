@@ -57,7 +57,7 @@ export class Station {
   }
   check(...answers: (string | number)[]): Verdict {
     if (this.task.inspect) return this.task.inspect(this.bench);
-    return judge(this.task.fields, answers.map(String), { bench: this.bench, fronts: this.settings.channels, rate: this.frame.rate });
+    return judge(this.task.fields, answers.map(String), { bench: this.bench, fronts: this.settings.channels, rate: this.frame.rate, holdoff: this.settings.trigger.holdoff });
   }
 }
 

@@ -2,7 +2,7 @@ import type { Signal } from '../circuit/signal';
 import { clamp, step125 } from '../number';
 import { later } from '../signals/time';
 import type { Instant } from '../signals/time';
-import { LIMITS, SHORTEST_HOLDOFF, sampleRate } from './settings';
+import { LIMITS, SHORTEST_HOLDOFF, levelStep, sampleRate, settle } from './settings';
 import type { Settings } from './settings';
 import { widenSpan } from './spectrum';
 import { extremes, findEdge } from './trigger';
@@ -39,7 +39,7 @@ export function autoScale(settings: Settings, inputs: readonly Signal[], now: In
     // The most sensitive scale that fits the trace and keeps 0 V on the screen.
     let scale: number = LIMITS.scale[0];
     while (scale < LIMITS.scale[1] && (height / scale > ROOM[found.length - 1]! || Math.abs(slot - middle / scale) > 4)) scale = step125(scale, 1);
-    const pos = clamp(Math.round((slot - middle / scale) * 20) / 20, -LIMITS.pos, LIMITS.pos);
+    const pos = Math.round((slot - middle / scale) * 20) / 20;
     Object.assign(scaled.channels[i]!, { on: true, scale, pos });
   });
 
@@ -48,7 +48,8 @@ export function autoScale(settings: Settings, inputs: readonly Signal[], now: In
   scaled.delay = 0;
   scaled.zoom.on = false;
   widenSpan(scaled.math, sampleRate(scaled), scaled.tdiv);
-  Object.assign(scaled.trigger, { type: 'Edge', source: first.i, slope: 'Rising', level: first.middle, mode: 'Auto', coupling: 'DC', holdoff: SHORTEST_HOLDOFF });
+  Object.assign(scaled.trigger, { type: 'Edge', source: first.i, slope: 'Rising', mode: 'Auto', coupling: 'DC', holdoff: SHORTEST_HOLDOFF });
+  scaled.trigger.level = settle(first.middle, levelStep(scaled));
   return scaled;
 }
 

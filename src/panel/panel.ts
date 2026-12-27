@@ -1,6 +1,6 @@
 import { clamp, si, step125 } from '../number';
 import type { Command } from '../scope/scope';
-import { LIMITS, detail, sampleRate } from '../scope/settings';
+import { LIMITS, detail, moveTo, rescale, sampleRate } from '../scope/settings';
 import { widenSpan } from '../scope/spectrum';
 import { $, el, key, toast, watch } from './dom';
 import { knob } from './knob';
@@ -117,7 +117,7 @@ export function buildPanel(state: PanelState, { changed, press, open, toggleMath
       text: () => `${si(shownVolts(settings(), i), 'V')} per division`,
       turn: (n) => {
         const { scale } = channel();
-        channel().scale = clamp(state.fine.channels[i] ? scale * 0.98 ** n : step125(scale, -n), ...LIMITS.scale);
+        rescale(channel(), clamp(state.fine.channels[i] ? scale * 0.98 ** n : step125(scale, -n), ...LIMITS.scale));
         toast(`${name} ${si(shownVolts(settings(), i), 'V')}/div`);
         changed();
       },
@@ -125,7 +125,7 @@ export function buildPanel(state: PanelState, { changed, press, open, toggleMath
     }), button, knob({
       name: `Channel ${i + 1} position`, size: 40, marks: 'height', color: COLORS[i]!, travel: 2, quick: true, text: () => `${channel().pos.toFixed(2)} divisions`,
       turn: (n) => {
-        channel().pos = clamp(Math.round((channel().pos + n * 0.05) * 100) / 100, -LIMITS.pos, LIMITS.pos);
+        moveTo(channel(), Math.round((channel().pos + n * 0.05) * 100) / 100);
         toast(`${name} position ${si(channel().pos * shownVolts(settings(), i), 'V')}`);
         changed();
       },

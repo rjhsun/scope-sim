@@ -36,5 +36,4 @@ Every push to `main` publishes the site once the unit tests pass. Run `pnpm test
 | `src/panel` | Knobs, keys, menus, undo, screen drawing, board drawings and movable probes |
 | `src/main.ts` | The page |
 | `tests` | Unit tests, with browser tests in `tests/browser` |
-| `mockup` | The approved design with canned signals |
 | `PLAN.md` | Decisions and scope |

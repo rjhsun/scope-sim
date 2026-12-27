@@ -74,15 +74,50 @@ describe('hints', () => {
       expect(station.check(seen)).toMatchObject({ good: false, text: expect.stringContaining('alias at 10.0 MSa/s') });
     }
   });
-  test('compensation asks for the right direction', () => {
+  test('a 1x probe on a fast edge gets named', () => {
+    const next = random(7);
+    for (const [number, tip] of [[4, 'd-pwm'], [8, 'd-flag']] as const) {
+      const station = new Station(CHALLENGES[number - 1]!.draw(next));
+      const wrong = (station.task.fields[0]!.truth as number) * 1.3;
+      station.connect('Digital', { tip, clip: 'd-g2', ten: false });
+      station.run(0.01, 1);
+      expect(station.check(wrong).text).toContain('Probe 1 is at 1x');
+      station.connect('Digital', { tip, clip: 'd-g2' });
+      expect(station.check(wrong).text).toContain('Check the');
+    }
+  });
+  test('the bit time counts once a holdoff makes the burst stand still', () => {
+    const station = new Station(CHALLENGES[5]!.draw(random(3)));
+    station.connect('Digital', { tip: 'd-data', clip: 'd-g2' });
+    station.run(0.01, 1);
+    const { truth } = station.task.fields[0]!;
+    expect(station.check(truth)).toMatchObject({ good: false, text: expect.stringContaining('holdoff') });
+    station.settings.trigger.holdoff = 9e-4;
+    expect(station.check(truth).good).toBe(true);
+    expect(station.check((truth as number) * 2).text).toContain('narrowest');
+  });
+  test('ripple counts through a 10x probe and through a 1x probe', () => {
+    const next = random(8);
+    for (let i = 0; i < 5; i++) for (const ten of [true, false]) {
+      const station = new Station(CHALLENGES[2]!.draw(next));
+      station.connect('Power', { tip: 'p-rail', clip: 'p-g3', ten });
+      Object.assign(station.settings.channels[0]!, { coupling: 'AC', limit: true, ratio: ten ? 10 : 1, scale: ten ? 2e-3 : 2e-2 });
+      Object.assign(station.settings, { tdiv: 5e-6, acquire: { mode: 'Average', count: 64 } });
+      station.run(3, 90);
+      expect(station.check(station.read('Peak to peak'))).toMatchObject({ good: true });
+    }
+  });
+  test('compensation names what the corners do', () => {
     const station = new Station(CHALLENGES[0]!.draw(random(1)));
     station.connect('Filter', { trim: 0, tip: 'f-in' });
     expect(station.check().text).toContain('square wave terminal');
-    station.connect('Filter', { trim: 0.1, tip: 'comp' });
-    expect(station.check().text).toContain('down');
-    station.connect('Filter', { trim: -0.1, tip: 'comp' });
-    expect(station.check().text).toContain('up');
-    station.connect('Filter', { trim: 0, ten: false, tip: 'comp' });
+    station.connect('Filter', { trim: 0, tip: 'comp' });
+    expect(station.check().text).toContain('ground clip');
+    station.connect('Filter', { trim: 0.1, tip: 'comp', clip: 'comp-gnd' });
+    expect(station.check().text).toContain('overshoot');
+    station.connect('Filter', { trim: -0.1, tip: 'comp', clip: 'comp-gnd' });
+    expect(station.check().text).toContain('round');
+    station.connect('Filter', { trim: 0, ten: false, tip: 'comp', clip: 'comp-gnd' });
     expect(station.check().text).toContain('10x');
   });
 });
@@ -93,6 +128,7 @@ test('each task reveals its values, and its true values pass', () => {
     const task = draw(next);
     const station = new Station(task);
     station.connect('Filter');
+    station.settings.trigger.holdoff = 9e-4;
     station.run(0.01, 1);
     if (task.fields.length) expect(station.check(...task.fields.map(({ truth }) => truth)).good).toBe(true);
     for (const field of task.fields) expect(show(field)).not.toContain('---');

@@ -24,7 +24,7 @@ import { defaults } from './scope/settings';
 import type { Settings } from './scope/settings';
 import type { Request } from './scope/worker';
 
-/** The generator fills half of the screen once a probe touches it. Every probe starts at 10x. */
+/** For the start and for Default Setup. The generator fills half of the screen once a probe touches it. The ratios match the probes, which start at 10x. */
 function startSettings(): Settings {
   const settings = defaults();
   settings.channels.forEach((channel, i) => Object.assign(channel, { scale: i ? 0.1 : 0.05, ratio: 10 }));
@@ -58,6 +58,9 @@ const press = (command: Command) => {
 
 worker.addEventListener('message', ({ data }: MessageEvent<Frame>) => {
   waiting = false;
+  // Draw again only for something new.
+  const look = (each: Frame | null) => each && JSON.stringify([each.state, each.rate, each.readings, each.mathless]);
+  stale ||= Boolean(data.traces) || look(data) !== look(frame);
   frame = data;
   if (data.traces) {
     ({ traces, zoom } = { traces: data.traces, zoom: data.zoom });
@@ -67,12 +70,12 @@ worker.addEventListener('message', ({ data }: MessageEvent<Frame>) => {
   if (state.mode !== data.mode && !commands.length) { state.mode = data.mode; refresh(); }
   if (state.rate !== data.rate) { state.rate = data.rate; refresh(); }
   if (data.scaled !== undefined) finishAutoScale(data.scaled);
-  stale = true;
 });
 worker.addEventListener('error', () => { $('failure').hidden = false; });
 
 function ask(): void {
-  if (waiting) return;
+  // Nothing moves on a stopped scope until a control does.
+  if (waiting || (frame?.mode === 'stop' && !dirty && !commands.length)) return;
   waiting = true;
   const request: Request = { commands, ...(dirty ? { change: { settings: state.settings, bench } } : {}) };
   if (dirty || commands.includes('clear')) history.expect(state.settings, commands.includes('clear'));
@@ -119,7 +122,7 @@ function finishAutoScale(scaled: Settings | NoSignal[]): void {
 
 function defaultSetup(): void {
   const saved = snapshot(state);
-  Object.assign(state, { settings: defaults(), mode: 'run', selected: 0, fine: coarse() });
+  Object.assign(state, { settings: startSettings(), mode: 'run', selected: 0, fine: coarse() });
   openMenu(0);
   commands.push('reset');
   changed();
@@ -151,7 +154,7 @@ const restartChallenge = buildChallenge({
     changed();
     refresh();
   },
-  context: () => ({ bench, fronts: state.settings.channels, rate: state.rate }),
+  context: () => ({ bench, fronts: state.settings.channels, rate: state.rate, holdoff: state.settings.trigger.holdoff }),
 });
 function reset(): void {
   const saved: Setup = { ...snapshot(state), bench: structuredClone(bench) };

@@ -13,7 +13,6 @@
   --equipment: light-dark(#e4e7eb, #262a31);
   --molded: light-dark(#2b3037, #444c57);
 
-  --c1: #ffd83d; --c2: #55e070; --c3: #55aeff; --c4: #ff76ad; --c5: #c5cbd4;
 }
 
 /* Case. One millimeter of a real scope is 3.2 px here, and PLAN.md lists the sizes. */

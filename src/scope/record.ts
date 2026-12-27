@@ -6,7 +6,7 @@ import { later } from '../signals/time';
 import type { Instant } from '../signals/time';
 import { peaks } from './peaks';
 import { levelsOf, spectrumTrace } from './spectrum';
-import { DIVISIONS, FASTEST_RATE } from './settings';
+import { DIVISIONS } from './settings';
 import type { Channel, Settings } from './settings';
 
 /** Steps of the 8 bit converter in one division. The range covers a little more than the screen. */
@@ -15,7 +15,7 @@ const STEPS = 25;
 const NOISE = { divisions: 0.02, volts: 1e-4 };
 
 const LEVELS = new Float64Array(256);
-const TABLE = Float32Array.from({ length: 1 << 16 }, (_, i) => noise(1, i));
+const TABLE = /* @__PURE__ */ Float32Array.from({ length: 1 << 16 }, (_, i) => noise(1, i));
 
 /**
  * One capture. It keeps the signals rather than the samples, and works out any sample on demand.
@@ -36,9 +36,6 @@ export interface Record {
   inputs: ({ signal: Signal; scale: number; pos: number; invert: boolean } | null)[];
 }
 
-/** Whether peak detect sees more than the samples do. At the fastest rate it takes every one of them anyway. */
-export const gainsFromPeaks = (step: number): boolean => step > 1.01 / FASTEST_RATE;
-
 let buffer = new Float64Array(0);
 
 /** Read samples from the memory, in volts at the input. The result stays valid until the next call. */
@@ -50,10 +47,12 @@ export function readSamples(record: Record, channel: number, from: number, count
   const time = (index: number) => later(record.trigger, record.first + index * record.step);
   if (record.peaks) {
     const pair = from >> 1;
-    const { low, high } = peaks(signal, time(2 * pair), 2 * record.step, ((from + count + 1) >> 1) - pair);
+    const { low, high, climb } = peaks(signal, time(2 * pair), 2 * record.step, ((from + count + 1) >> 1) - pair);
     for (let i = 0; i < count; i++) {
       const index = from + i;
-      out[i] = (index & 1 ? high : low)[(index >> 1) - pair]!;
+      const k = (index >> 1) - pair;
+      // The two values keep the order in which the signal passes them, or a falling edge would turn into two.
+      out[i] = (Boolean(index & 1) === climb[k]! >= 0 ? high : low)[k]!;
     }
   } else sample(signal, time(from), record.step, out);
   const spread = Math.hypot(NOISE.divisions, NOISE.volts / scale);
@@ -102,7 +101,7 @@ export function mathView(record: Record, settings: Settings): Trace | null {
     const { start, end } = onScreen(record, settings);
     if (end - start < 8) return null;
     const { ratio } = settings.channels[a]!;
-    const values = Float64Array.from(readSamples(record, a, start, end - start + 1), (volts) => volts * ratio);
+    const values = readSamples(record, a, start, end - start + 1).map((volts) => volts * ratio);
     return spectrumTrace(levelsOf(values, settings.math.window), 1 / record.step, settings.math);
   }
   if (!second) return null;

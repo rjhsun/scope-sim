@@ -52,8 +52,11 @@ function transform(re: Float64Array, im: Float64Array): void {
   for (let half = 1; half < size; half *= 2) {
     for (let start = 0; start < size; start += 2 * half) {
       for (let k = 0; k < half; k++) {
-        const [i, j] = [start + k, start + k + half];
-        const [c, s] = [cos[half + k]!, sin[half + k]!];
+        // This loop runs a million times for each spectrum, so it makes no arrays.
+        const i = start + k;
+        const j = i + half;
+        const c = cos[half + k]!;
+        const s = sin[half + k]!;
         const x = re[j]! * c - im[j]! * s;
         const y = re[j]! * s + im[j]! * c;
         re[j] = re[i]! - x; im[j] = im[i]! - y;
@@ -87,11 +90,17 @@ export function levelsOf(values: ArrayLike<number>, window: WindowName): Float64
   transform(re, im);
   const out = new Float64Array(half + 1);
   for (let k = 0; k <= half; k++) {
-    const [a, b] = [k % half, (half - k) % half];
-    const [evenRe, evenIm] = [(re[a]! + re[b]!) / 2, (im[a]! - im[b]!) / 2];
-    const [oddRe, oddIm] = [(im[a]! + im[b]!) / 2, (re[b]! - re[a]!) / 2];
-    const [c, s] = [Math.cos((Math.PI * k) / half), -Math.sin((Math.PI * k) / half)];
-    const size = Math.hypot(evenRe + c * oddRe - s * oddIm, evenIm + c * oddIm + s * oddRe) / total;
+    const a = k % half;
+    const b = (half - k) % half;
+    const evenRe = (re[a]! + re[b]!) / 2;
+    const evenIm = (im[a]! - im[b]!) / 2;
+    const oddRe = (im[a]! + im[b]!) / 2;
+    const oddIm = (re[b]! - re[a]!) / 2;
+    const c = Math.cos((Math.PI * k) / half);
+    const s = -Math.sin((Math.PI * k) / half);
+    const x = evenRe + c * oddRe - s * oddIm;
+    const y = evenIm + c * oddIm + s * oddRe;
+    const size = Math.sqrt(x * x + y * y) / total;
     // Every frequency but the ends also has a mirror image.
     out[k] = k === 0 || k === half ? size : size * Math.SQRT2;
   }

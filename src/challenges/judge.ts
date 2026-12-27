@@ -21,6 +21,10 @@ export interface Field {
   peaksAt?: string;
   /** Points whose probes must be compensated for this reading. */
   trimmed?: readonly string[];
+  /** The point whose edges a 1x probe slows down. */
+  fastAt?: string;
+  /** Whether a holdoff makes the trace stand still, for a task that asks for it. */
+  stands?: (holdoff: number) => boolean;
   /** Marks a voltage that AC coupling removes. */
   steady?: true;
 }
@@ -36,6 +40,7 @@ export interface Context {
   fronts: readonly Front[];
   /** Sample rate on the screen. */
   rate: number;
+  holdoff: number;
 }
 
 const SCALES: Record<string, number> = { G: 1e9, M: 1e6, k: 1e3, K: 1e3, m: 1e-3, u: 1e-6, µ: 1e-6, μ: 1e-6, n: 1e-9, p: 1e-12 };
@@ -63,7 +68,7 @@ const upper = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 /** Explain an answer that is off for a reason that the bench or the numbers give away. */
 function explain(field: Field, value: number, { bench, fronts, rate }: Context): string {
-  const { truth, room, unit, label, advice, peaksAt, trimmed, steady } = field;
+  const { truth, room, unit, label, advice, peaksAt, trimmed, fastAt, steady } = field;
   const name = label.toLowerCase();
   if (typeof truth === 'string') return advice;
   const share = room / Math.abs(truth);
@@ -77,13 +82,13 @@ function explain(field: Field, value: number, { bench, fronts, rate }: Context):
       for (const [i, { tip, ten, trim }] of bench.probes.entries()) {
         if (tip !== peaksAt || !ten || Math.abs(trim) <= FLAT) continue;
         const [low, high] = extremes(signals[i]!, instant(0));
-        if (near(value, (high - low) * 10, room)) return `That matches the screen, but ${probeName(i)} needs compensation. Trim it on the square wave terminal first.`;
+        if (near(value, (high - low) * 10, room)) return `That matches the screen, but ${probeName(i)} needs compensation. Connect it to the square wave of the scope and turn its screw first.`;
       }
     }
   }
   if (unit === 'Hz') {
     const alias = aliasOf(truth, rate);
-    if (alias < truth && near(value, alias, 0.05 * alias)) return `That is an alias at ${reading(rate, 'Sa/s')}. Turn to a faster time scale until the frequency stops changing.`;
+    if (alias < truth && near(value, alias, 0.05 * alias)) return `That is an alias at ${reading(rate, 'Sa/s')}. Let the scope run, and turn to a faster time scale until the frequency stops changing.`;
     if (near(value * truth, 1, share)) return 'That is the period. Divide 1 by it.';
   }
   if (unit === 'V' || unit === 'Hz' || unit === 's') {
@@ -93,8 +98,10 @@ function explain(field: Field, value: number, { bench, fronts, rate }: Context):
     }
     if (unit === 'Hz' && PREFIX_SLIPS.some((slip) => near(value * truth * slip, 1, share))) return 'That is the period. Divide 1 by it and check the prefix.';
   }
+  const slow = fastAt ? bench.probes.findIndex(({ tip, ten }) => tip === fastAt && !ten) : -1;
+  if (slow >= 0) return `${upper(probeName(slow))} is at 1x, which passes only 6 MHz. Set its switch to 10x.`;
   const bent = trimmed ? bench.probes.findIndex(({ tip, ten, trim }) => tip !== null && trimmed.includes(tip) && ten && Math.abs(trim) > FLAT) : -1;
-  if (bent >= 0) return `${upper(probeName(bent))} needs compensation. Trim it on the square wave terminal first.`;
+  if (bent >= 0) return `${upper(probeName(bent))} needs compensation. Connect it to the square wave of the scope and turn its screw first.`;
   return advice;
 }
 
@@ -113,6 +120,7 @@ export function judge(fields: readonly Field[], answers: readonly string[], cont
     // The sign of these depends only on the order of the two readings.
     const value = unit === '°' || unit === 'dB' ? Math.abs(entered) : entered;
     if (!near(value, truth, room)) return { good: false, text: explain(field, value, context), field: i };
+    if (field.stands && !field.stands(context.holdoff)) return { good: false, text: `${label} is right. Now set a holdoff that makes the trace stand still.` };
   }
   return { good: true, text: 'Correct.' };
 }

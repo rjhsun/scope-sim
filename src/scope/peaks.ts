@@ -37,12 +37,13 @@ function tablesOf(signal: Signal): Table[] {
 }
 
 /**
- * The lowest and highest value in each of many equal stretches of time, one after the other.
+ * The lowest and highest value in each of many equal stretches of time, one after the other, and how far each stretch climbs from its start to its end.
  * Parts that share a signal add up their own extremes, which overstates parts that never peak together.
  */
-export function peaks(signal: Signal, start: Instant, step: number, count: number): { low: Float64Array; high: Float64Array } {
+export function peaks(signal: Signal, start: Instant, step: number, count: number): { low: Float64Array; high: Float64Array; climb: Float64Array } {
   const low = new Float64Array(count).fill(signal.offset);
   const high = new Float64Array(count).fill(signal.offset);
+  const climb = new Float64Array(count);
   const ends = new Float64Array(count + 1);
   for (const { grid: { at, period, start: origin, part }, low: lows, high: highs } of tablesOf(signal)) {
     sample(part, start, step, ends);
@@ -61,9 +62,10 @@ export function peaks(signal: Signal, start: Instant, step: number, count: numbe
       }
       low[k]! += bottom;
       high[k]! += top;
+      climb[k]! += ends[k + 1]! - ends[k]!;
     }
   }
-  return { low, high };
+  return { low, high, climb };
 }
 
 /** The index of the first time after a moment. */

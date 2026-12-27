@@ -1,5 +1,5 @@
 import { clamp, si } from '../number';
-import { LIMITS } from '../scope/settings';
+import { LIMITS, levelStep, settle } from '../scope/settings';
 import type { Settings } from '../scope/settings';
 import { MESSAGE_TIME, toast } from './dom';
 import type { PanelState } from './state';
@@ -21,7 +21,7 @@ export function setLevel(state: PanelState, level: number): void {
   const { settings } = state;
   const { trigger } = settings;
   if (trigger.source === 5) { toast('Line has no trigger level'); return; }
-  trigger.level = level;
+  trigger.level = settle(level, levelStep(settings));
   limitLevel(settings);
   // Only a channel shares its volts with the grid, so EXT gets a readout without a line.
   state.levelShown = trigger.source < 4;
@@ -32,6 +32,6 @@ export function setLevel(state: PanelState, level: number): void {
 
 /** Turn the level knob. */
 export function turnLevel(state: PanelState, steps: number): void {
-  const { trigger, channels } = state.settings;
-  setLevel(state, trigger.level + (steps * (channels[trigger.source]?.scale ?? 1 / trigger.ext)) / 20);
+  const { settings } = state;
+  setLevel(state, settings.trigger.level + steps * levelStep(settings));
 }

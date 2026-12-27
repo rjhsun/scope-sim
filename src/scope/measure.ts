@@ -88,16 +88,16 @@ function look(record: Record, channel: number, settings: Settings): Shape | null
     const base = Math.max(0, start - TAPS);
     const samples = readSamples(record, channel, base, Math.min(count - 1, end + TAPS) - base + 1);
     values = Float64Array.from({ length: (taken - 1) * parts + 1 }, (_, i) => interpolate(samples, start - base + i / parts) / size);
-  } else values = Float64Array.from(readSamples(record, channel, start, taken), (volts) => volts / size);
+  } else values = readSamples(record, channel, start, taken).map((volts) => volts / size);
 
   // The scope reads its own screen, so a trace that runs off gives a wrong answer.
   let [low, high, clipped] = [Infinity, -Infinity, false];
   const [bottom, limit] = [-DIVISIONS.down / 2 - pos, DIVISIONS.down / 2 - pos];
   for (let i = 0; i < values.length; i++) {
-    const value = values[i]!;
-    if (value < bottom || value > limit) { clipped = true; values[i] = clamp(value, bottom, limit); }
-    low = Math.min(low, values[i]!);
-    high = Math.max(high, values[i]!);
+    let value = values[i]!;
+    if (value < bottom || value > limit) { clipped = true; value = values[i] = clamp(value, bottom, limit); }
+    if (value < low) low = value;
+    if (value > high) high = value;
   }
   const [base, top] = flats(values, low, high);
   const shape: Shape = { values, step: step / parts, spacing: step * (record.peaks ? 2 : 1), clipped, low, high, base, top, edges: [], period: NaN };

@@ -47,12 +47,12 @@ function burst(random: Random): string {
   }
 }
 
-/** Ripple as a good probe shows it with the bandwidth limit on. */
-function rippleOf(unknowns: Unknowns): number {
+/** Ripple as a good probe shows it with the bandwidth limit on. A 1x probe is slower and leaves out part of the spikes. */
+function rippleOf(unknowns: Unknowns, ten: boolean): number {
   const bench: Bench = { ...startBench(), board: 'Power', unknowns };
-  bench.probes = bench.probes.map((probe, i) => ({ ...probe, ten: false, trim: 0, tip: i ? null : 'p-rail', clip: i ? null : 'p-g3' }));
+  bench.probes = bench.probes.map((probe, i) => ({ ...probe, ten, trim: 0, tip: i ? null : 'p-rail', clip: i ? null : 'p-g3' }));
   const [low, high] = extremes(inputsFor(bench, [{ coupling: 'AC', limit: true, invert: false }])[0]!, instant(0));
-  return high - low;
+  return (high - low) * (ten ? 10 : 1);
 }
 
 /** The scope starts at a rate where the fast sine passes for a slow one. */
@@ -71,11 +71,12 @@ export const CHALLENGES: readonly Challenge[] = [
         setup: 'Tip 1 on the square wave, clip 1 on the ground beside it, 500 mV/div, 200 µs/div. Turn the screw until the corners are square.',
         prepare: (bench) => { trims.forEach((trim, i) => { bench.probes[i]!.trim = trim; }); },
         inspect: (bench) => {
-          const { tip, ten, trim } = bench.probes[0]!;
+          const { tip, clip, ten, trim } = bench.probes[0]!;
           if (tip !== 'comp') return { good: false, text: 'Connect the tip of probe 1 to the square wave terminal first.' };
+          if (!clip) return { good: false, text: 'Connect the ground clip of probe 1 too.' };
           if (!ten) return { good: false, text: 'Set probe 1 to 10x. The screw has no effect at 1x.' };
           if (Math.abs(trim) <= FLAT) return { good: true, text: 'Correct.' };
-          return { good: false, text: trim > 0 ? 'The corners still overshoot. Turn the screw down.' : 'The corners are still round. Turn the screw up.' };
+          return { good: false, text: `The corners ${trim > 0 ? 'still overshoot' : 'are still round'}. Watch them and turn the screw.` };
         },
       };
     },
@@ -106,11 +107,12 @@ export const CHALLENGES: readonly Challenge[] = [
     board: 'Power',
     draw: (random) => {
       const unknowns = { resistance: spread(random, 0.008, 0.04) };
-      const ripple = rippleOf(unknowns);
+      const [least, most] = [rippleOf(unknowns, false), rippleOf(unknowns, true)];
+      const ripple = (least + most) / 2;
       return {
         text: 'Measure the peak to peak ripple on the 5 V rail. Turn on the 20 MHz limit.',
         unknowns,
-        fields: [field('Ripple', 'V', ripple, { example: '50m', room: 0.12 * ripple, peaksAt: 'p-rail', advice: 'Check the ripple. Use AC coupling and the smallest scale that fits. A 1x probe shows less noise.' })],
+        fields: [field('Ripple', 'V', ripple, { example: '50m', room: (most - least) / 2 + 0.12 * least, peaksAt: 'p-rail', advice: 'Check the ripple. Noise adds to it, so use a small scale and averaging, or a 1x probe.' })],
         setup: '1x probe, AC coupling, 20 MHz limit on, 5 µs/div. Add averaging and measure peak to peak.',
       };
     },
@@ -123,7 +125,7 @@ export const CHALLENGES: readonly Challenge[] = [
       return {
         text: 'Measure the rise time of PWM.',
         unknowns: { rise },
-        fields: [field('Rise time', 's', rise, { example: '50n', room: 0.07 * rise, advice: 'Check the rise time. Spread one rising edge over a few divisions. Time it from 10 to 90 percent.' })],
+        fields: [field('Rise time', 's', rise, { example: '50n', room: 0.07 * rise, fastAt: 'd-pwm', advice: 'Check the rise time. Spread one rising edge over a few divisions. Time it from 10 to 90 percent.' })],
         setup: 'Tip on PWM, 10x probe, 1 V/div, rising edge at 1.65 V. Turn the time knob until the edge covers two divisions or more. Measure rise time.',
       };
     },
@@ -151,10 +153,12 @@ export const CHALLENGES: readonly Challenge[] = [
     board: 'Digital',
     draw: (random) => {
       const [pattern, bitTime] = [burst(random), spread(random, 3e-6, 2.5e-5)];
+      /** From the first edge to the last. A shorter holdoff lets the scope trigger inside the burst. */
+      const length = (Math.max(pattern.lastIndexOf('01'), pattern.lastIndexOf('10')) + 1) * bitTime;
       return {
-        text: 'Data sends one burst every millisecond. Make it stand still. Then measure the time of one bit.',
+        text: 'Data sends one burst every millisecond. Use holdoff to make it stand still. Then measure the time of one bit.',
         unknowns: { burst: { pattern, bitTime } },
-        fields: [field('Bit time', 's', bitTime, { example: '10u', advice: 'Check the bit time. Measure the narrowest pulse in the burst.' })],
+        fields: [field('Bit time', 's', bitTime, { example: '10u', stands: (holdoff) => holdoff % 1e-3 > length, advice: 'Check the bit time. Measure the narrowest pulse in the burst.' })],
         setup: '1 V/div, 50 µs/div, falling edge at 1.65 V. Set a holdoff longer than the burst and the screen, but shorter than 1 ms. Put cursors on the narrowest pulse.',
       };
     },
@@ -180,7 +184,7 @@ export const CHALLENGES: readonly Challenge[] = [
       return {
         text: 'Ready carries a short extra pulse once in 199 cycles. Measure its width.',
         unknowns: { glitch },
-        fields: [field('Width', 's', glitch, { example: '50n', room: Math.max(0.05 * glitch, 2.5e-9), advice: 'Check the width. Trigger on pulses shorter than 200 ns and measure at half height.' })],
+        fields: [field('Width', 's', glitch, { example: '50n', room: Math.max(0.05 * glitch, 2.5e-9), fastAt: 'd-flag', advice: 'Check the width. Trigger on pulses shorter than 200 ns and measure at half height.' })],
         setup: '1 V/div. Pulse width trigger, positive, shorter than 200 ns, at 1.65 V. Use Normal mode and 50 ns/div. Measure + Width.',
       };
     },
@@ -210,7 +214,7 @@ export const CHALLENGES: readonly Challenge[] = [
       return {
         text: 'Point C seems to carry a slow sine. Press Stop to see it better. Find its true frequency.',
         unknowns: { fast },
-        fields: [field('Frequency', 'Hz', fast, { example: '1.5k', advice: 'Check the frequency. Turn to faster time scales and watch the sample rate.' })],
+        fields: [field('Frequency', 'Hz', fast, { example: '1.5k', advice: 'Check the frequency. Let the scope run, turn to faster time scales and watch the sample rate.' })],
         setup: '50 ns/div, where the scope takes 1 GSa/s. The frequency then stays the same on every faster scale.',
         prepare: (bench, settings) => {
           bench.probes.forEach((probe, i) => Object.assign(probe, { tip: i ? null : 'm-c', clip: i ? null : 'm-g3' }));

@@ -47,7 +47,7 @@ A stopped record can still be rescaled and panned with the normal horizontal kno
 | Memory | 10k or 100k points per channel |
 | Vertical | 2 mV/div to 5 V/div at the input, 8 divisions, 8 bits |
 | Horizontal | 5 ns/div to 100 ms/div, 10 divisions |
-| Default setup | CH1 on, DC coupled, 1 V/div, 100 µs/div, Auto, rising edge on CH1 at 0 V, probe ratio 1x |
+| Default setup | CH1 on, DC coupled, 500 mV/div, 100 µs/div, Auto, rising edge on CH1 at 0 V, probe ratios 10x like the probes. The page starts the same way |
 
 The sample rate falls when the memory cannot fill the screen at full speed. The screen shows the actual rate, because that is the clue to aliasing.
 
@@ -87,6 +87,8 @@ A menu with more than five settings uses its last softkey for the next page, and
 
 A softkey list stays open until a choice, Escape or a press elsewhere. A cursor that is off the screen returns to the nearest edge when its softkey is pressed.
 
+Position moves 0 V as far off the screen as on a Rigol DHO804, from 1 V at the input on small scales to 100 V on large ones. DC coupling then shows a small ripple on a large voltage. A new scale spreads the trace out from 0 V, or from the edge of the screen that 0 V lies beyond.
+
 Trigger sources are CH1 to CH4, EXT and Line. Trigger coupling is DC, low frequency reject or high frequency reject.
 
 Persistence keeps every trace on the screen until Clear. A new signal or trigger setting leaves the old traces in place, so a rare event or a change stays in view. A new scale, position or acquisition setting removes them, because they no longer fit the screen. Clear also empties a stopped screen, as on a real scope.
@@ -108,8 +110,8 @@ Keep the sample rate and length with each record. A stopped trace then shows the
 ### Acquisition modes
 
 - **Sample** takes one value for each sample time
-- **Peak detect** keeps the lowest and highest value of each pair of sample times, worked out from the signal between them. A 40 ns glitch then shows on any time scale
-- **Average** keeps a running mean of up to 256 sweeps. It holds only the part on the screen, and starts over after any change of signal or settings
+- **Peak detect** keeps the lowest and highest value of each pair of sample times, in the order in which the signal passes them. It works only while the memory keeps fewer samples than the converters take. A 40 ns glitch then shows on any time scale
+- **Average** keeps a running mean of up to 256 sweeps. It holds only the part on the screen, and starts over after any change of signal or settings. An alias averages away, because the sample clock is not tied to the trigger
 
 ### FFT
 
@@ -353,7 +355,7 @@ Store the start time and the settings of a record, then compute its samples when
 
 Run acquisition, measurements and FFT in a web worker. Draw the screen on a 2D canvas. Use sin(x)/x interpolation when samples are sparse and minimum to maximum columns when they are dense. Overlay the sweeps captured in each frame so an unstable trigger looks unstable.
 
-Aim for at least 30 frames per second with four channels at 100k points. Reading the signals of one channel takes 1 to 13 ms for that many points. The slowest case is a 10 MHz clock on a slow time scale, where a frame of 4 sweeps takes about 35 ms. The FFT of 100k points takes about 37 ms. The panel stays smooth, because that work runs in the worker.
+Aim for at least 30 frames per second with four channels at 100k points. Reading the signals of one channel takes 1 to 13 ms for that many points. The slowest case is a 10 MHz clock on a slow time scale, where a frame of 4 sweeps takes about 35 ms. The FFT of 100k points takes about 20 ms. The panel stays smooth, because that work runs in the worker. A stopped scope asks for nothing and draws nothing until a control moves.
 
 ## Files
 

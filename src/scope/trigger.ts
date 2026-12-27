@@ -65,12 +65,21 @@ export function gridsOf(signal: Signal): Grid[] {
   return grids;
 }
 
-/** Walks through every time that matters, in seconds after a starting moment. It passes over sines of a small size. */
+/**
+ * Walks through every time that matters, in seconds after a starting moment.
+ * A quick walk passes over sines up to a small size, and lets the fastest sine set the pace for the slower ones.
+ */
 class Walk {
   private readonly parts: { at: number[]; period: number; base: number; next: number }[];
 
-  constructor(signal: Signal, from: Instant, small = 0) {
-    this.parts = gridsOf(signal).filter(({ size }) => size > small).map(({ at, period, start }) => {
+  constructor(signal: Signal, from: Instant, small?: number) {
+    let grids = gridsOf(signal);
+    if (small !== undefined) {
+      grids = grids.filter(({ size }) => size > small);
+      const fastest = Math.min(...grids.map(({ size, period }) => (size < Infinity ? period : Infinity)));
+      grids = grids.filter(({ size, period }) => size === Infinity || period === fastest);
+    }
+    this.parts = grids.map(({ at, period, start }) => {
       const phase = Number.isFinite(period) ? wrap(phaseIn(from, period) - phaseIn(start, period), period) : between(start, from);
       const next = at.findIndex((t) => t > phase);
       return next >= 0 ? { at, period, base: -phase, next } : { at, period, base: period - phase, next: 0 };

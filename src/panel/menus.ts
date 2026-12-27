@@ -214,8 +214,8 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
       ];
       case 'acquire': return [
         field('Mode', acquire, 'mode', ['Sample', 'Peak detect', 'Average']),
-        field('Averages', acquire, 'count', [4, 16, 64, 256]),
         field('Memory', settings, 'memory', [1e4, 1e5], ['10k', '100k']),
+        ...(acquire.mode === 'Average' ? [field('Averages', acquire, 'count', [4, 16, 64, 256])] : []),
       ];
       case 'display': return [
         { label: 'Trace', text: () => `${display.trace}%`, turn: (n) => { display.trace = clamp(display.trace + 5 * n, 10, 100); } },

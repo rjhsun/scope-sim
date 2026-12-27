@@ -44,7 +44,43 @@ describe('peak detect', () => {
   });
 });
 
+describe('peak detect at each rate', () => {
+  const square = plain(levels([[0, 3], [5e-7, 0]], 5e-9, { period: 1e-6 }));
+  const width = plain(levels([[0, 3], [1.75e-5, 0]], 5e-9, { period: 5e-5 }));
+  test('keeps the time readings of fast edges', () => {
+    for (const [signal, period, high] of [[square, 1e-6, 5e-7], [width, 5e-5, 1.75e-5]] as const) {
+      const lab = new Lab(signal, (s) => {
+        Object.assign(s, { tdiv: 1e-4, measures: [{ type: 'Period', source: 0, to: null }, { type: '+ Width', source: 0, to: null }] });
+        s.acquire.mode = 'Peak detect'; s.trigger.level = 1.5;
+      });
+      const [seen, wide] = lab.run(0.5).readings.map(({ value }) => value);
+      expect(seen! / period).toBeCloseTo(1, 2);
+      // The samples lie 10 ns apart.
+      expect(Math.abs(wide! - high)).toBeLessThan(2.5e-8);
+    }
+  });
+  test('changes nothing while the memory keeps every sample', () => {
+    const roughness = (mode: Settings['acquire']['mode']) => {
+      const lab = new Lab(plain(sine(2, 2e7)), (s) => { s.tdiv = 1e-8; s.channels[1]!.on = true; s.acquire.mode = mode; });
+      lab.run(0.2);
+      const { low } = lab.traces.findLast(({ channel }) => channel === 0)!;
+      return low.reduce((sum, value, i) => (i > 1 ? sum + Math.abs(value - 2 * low[i - 1]! + low[i - 2]!) : 0), 0);
+    };
+    expect(roughness('Peak detect')).toBeLessThan(1.3 * roughness('Sample'));
+  });
+});
+
 describe('average', () => {
+  test('an alias averages away', () => {
+    const alias = (mode: Settings['acquire']['mode']) => {
+      const lab = new Lab(plain(sine(2, 1e7 + 283)), (s) => { s.tdiv = 1e-3; s.acquire = { mode, count: 64 }; });
+      lab.run(4);
+      return range(lab.traces[0]!);
+    };
+    expect(alias('Sample')).toBeGreaterThan(3.9);
+    expect(alias('Average')).toBeLessThan(1);
+  });
+
   const spread = (trace: { low: Float32Array }) => {
     const values = [...trace.low];
     const mean = values.reduce((a, b) => a + b, 0) / values.length;

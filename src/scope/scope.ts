@@ -8,9 +8,9 @@ import type { NoSignal } from './autoscale';
 import { couple } from './coupling';
 import { readings } from './measure';
 import type { Reading } from './measure';
-import { TAPS, gainsFromPeaks, mathView, readSamples, view } from './record';
+import { TAPS, mathView, readSamples, view } from './record';
 import type { Record, Trace } from './record';
-import { DIVISIONS, detail, isAcquired, sampleRate } from './settings';
+import { DIVISIONS, detail, isAcquired, isThinned, sampleRate } from './settings';
 import type { Settings } from './settings';
 import { eventIn, extremes, findEdge, findPulse, periodOf } from './trigger';
 import type { Primed } from './trigger';
@@ -52,7 +52,8 @@ const HYSTERESIS = { divisions: 0.3, ext: 0.015 };
 const PATIENCE = 0.05;
 /** Time between two sweeps when the scope cannot see a trigger. */
 const BUSY = 2e-5;
-const LOOKS = 20000;
+/** Enough to meet the crest of a slow swing in the strength of a fast tone. */
+const LOOKS = 60000;
 const MOST_SWEEPS = 4;
 /** Samples to read for one picture. */
 const MOST_SAMPLES = 4e5;
@@ -98,7 +99,9 @@ export class Scope {
     if (again && this.mode !== 'stop') this.arm();
   }
 
-  press(command: Command): void {
+  /** A stopped scope gets no frames, so a command brings the time along. */
+  press(command: Command, now = this.now): void {
+    this.now = now;
     if (command === 'force') this.forced = this.mode !== 'stop';
     else if (command === 'middle') {
       const [low, high] = extremes(this.source(), this.now);
@@ -279,16 +282,19 @@ export class Scope {
     const { settings } = this;
     const { from, count, step } = this.span();
     const averages = settings.acquire.mode === 'Average';
+    const thinned = isThinned(settings);
     this.count++;
     const record: Record = {
-      trigger,
+      // The sample clock runs on its own, so the trigger falls anywhere between two samples.
+      // An average puts each sample in the nearest place. An alias then differs from sweep to sweep and averages away.
+      trigger: averages && thinned ? later(trigger, -this.random() * step) : trigger,
       triggered,
-      // The sample clock runs on its own, so the trigger falls anywhere between two samples. An average lines them up.
       first: from + (averages ? 0 : this.random() * step),
       step,
       count,
       seed: this.count,
-      peaks: settings.acquire.mode === 'Peak detect' && gainsFromPeaks(step),
+      // At the full rate the samples already hold everything.
+      peaks: settings.acquire.mode === 'Peak detect' && thinned,
       means: null,
       inputs: settings.channels.map(({ scale, pos, invert }, i) => (isAcquired(settings, i) ? { signal: this.inputs[i]!, scale, pos, invert } : null)),
     };

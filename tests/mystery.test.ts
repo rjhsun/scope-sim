@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import { inputsFor } from '../src/bench/inputs';
-import { drawMystery } from '../src/bench/mystery';
+import { drawMystery, radio as radioWave } from '../src/bench/mystery';
 import { Scope } from '../src/scope/scope';
 import { defaults } from '../src/scope/settings';
 import { extremes, findEdge } from '../src/scope/trigger';
 import { instant, later } from '../src/signals/time';
-import { benchWith, settingsOf } from './lab';
+import { Lab, benchWith, plain, settingsOf } from './lab';
 import { random } from './support';
 
 const draw = (seed: number) => drawMystery(random(seed));
@@ -48,6 +48,18 @@ describe.each([1, 2, 3, 4, 5, 6])('mystery signals, draw %i', (seed) => {
     expect(Math.min(...widths)).toBeLessThan(0.3);
     expect(Math.max(...widths)).toBeGreaterThan(0.7);
   });
+});
+
+test('a trigger near the crest of A holds', () => {
+  const next = random(5);
+  for (let i = 0; i < 8; i++) {
+    const { radio } = drawMystery(next);
+    const lab = new Lab(plain(radioWave(radio)), (s) => { s.channels[0]!.scale = 0.5; s.tdiv = 5e-4; s.memory = 1e4; s.trigger.level = 0.9 * radio.ampl * (1 + radio.depth); });
+    lab.run(0.5, 5);
+    let loose = 0;
+    for (let k = 0; k < 25; k++) if (lab.run(1 / 30, 1).state !== 'Triggered') loose++;
+    expect(loose, JSON.stringify(radio)).toBe(0);
+  }
 });
 
 test('every draw differs', () => {
