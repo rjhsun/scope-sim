@@ -309,18 +309,15 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
     changed();
   };
 
-  /** Entry starts with the first softkey that it can turn. */
-  const current = () => {
-    const items = keys();
-    active ??= items.findIndex((item) => item && !isAction(item));
-    return items[active];
-  };
+  /** What Entry adjusts. It waits until a softkey is pressed, so a stray turn changes nothing. */
+  const current = () => (active === null ? undefined : keys()[active]);
   const turn = (steps: number) => {
     if (state.menu === 'help') { topic = clamp(topic + Math.sign(steps), 0, HELP.length - 1); return; }
     const item = current();
     if (!item || isAction(item)) return;
     if (isChoice(item)) {
-      item.pick(clamp(item.index() + Math.sign(steps), 0, item.names.length - 1));
+      const to = clamp(item.index() + Math.sign(steps), 0, item.names.length - 1);
+      if (to !== item.index()) item.pick(to);
       // The value is already set, so this list closes by itself.
       show(active!, 4000);
     } else item.turn(item.slow ? Math.sign(steps) : steps);
@@ -374,16 +371,16 @@ export function buildMenus(state: PanelState, changed: () => void, { isDark, set
     if (/^[1-6]$/.test(event.key) && !event.repeat) { press(Number(event.key) - 1); refresh(); }
   });
 
-  const slow = () => { if (state.menu === 'help') return true; const item = keys()[active ?? 0]; return isChoice(item) || Boolean(item && 'slow' in item && item.slow); };
+  const slow = () => { if (state.menu === 'help') return true; const item = current(); return isChoice(item) || Boolean(item && 'slow' in item && item.slow); };
   $('g-entry').querySelector('h2')!.append(el('span', { className: 'turn', innerHTML: TURN }));
   $('g-entry').append(knob({
     name: 'Entry', size: 36, hint: 'Push Select', color: 'light-dark(#4b535d, #e3e8ee)', quick: true, list: slow, turn,
     push: () => {
       hide();
-      const item = active === null ? undefined : keys()[active];
+      const item = current();
       if (item && 'push' in item) { item.push?.(); changed(); }
     },
-    text: () => { if (state.menu === 'help') return `Help, ${HELP[topic]}`; const item = keys()[active ?? 0]; return item ? `${item.label}, ${textOf(item)}` : ''; },
+    text: () => { if (state.menu === 'help') return `Help, ${HELP[topic]}`; const item = current(); return item ? `${item.label}, ${textOf(item)}` : 'No softkey pressed'; },
   }));
 
   // Back leaves a list, then Help or the question before a reset, and then the menu. The next press brings the menu back.

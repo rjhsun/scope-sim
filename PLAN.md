@@ -69,7 +69,7 @@ The sample rate falls when the memory cannot fill the screen at full speed. The 
 | Display | Trace and grid brightness, persistence, Clear |
 | Utility | Help, Theme and Reset. Help and the question before a reset show on the screen of the scope |
 | Back | Closes a list, Help or the open menu. Another press opens the menu again |
-| Entry | One knob that adjusts the highlighted softkey. Push to accept, to step to the next cursor or to switch the FFT center to fine steps |
+| Entry | One knob that adjusts the highlighted softkey. It does nothing until a softkey is pressed. Push to accept, to step to the next cursor or to switch the FFT center to fine steps |
 
 Print what a push does below the Horizontal knobs, Level and Entry. The Vertical knobs share two labels between channels 2 and 3. A curved arrow marks Entry and every softkey that it can turn.
 

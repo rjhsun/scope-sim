@@ -342,6 +342,35 @@ test('Math works like a channel key and stays lit while its trace is on', async 
   await expect(key(page, 'Math Function, A + B')).toBeVisible();
 });
 
+test('Entry waits until a softkey is pressed', async ({ page }) => {
+  const entry = dial(page, 'Entry');
+  const labels = () => page.locator('#soft-keys button').evaluateAll((all) => all.map((each) => each.getAttribute('aria-label')));
+  for (const menu of ['Channel 1', 'Menu', 'Measure', 'Cursors', 'Math', 'Acquire', 'Display', 'Utility']) {
+    await press(key(page, menu));
+    const before = await labels();
+    for (const turn of ['ArrowUp', 'ArrowDown', 'ArrowDown']) await entry.press(turn);
+    expect(await labels(), menu).toEqual(before);
+    await expect(page.locator('#soft-labels .active')).toHaveCount(0);
+    await expect(page.locator('#pop')).toBeHidden();
+  }
+  await press(key(page, 'Display'));
+  await press(key(page, 'Display Trace, 80%'));
+  await entry.press('ArrowDown');
+  await expect(key(page, 'Display Trace, 80%')).toBeHidden();
+
+  // A turn past the end of a list sets nothing again, so the position of the math trace stays.
+  await press(key(page, 'Math'));
+  await press(key(page, 'Math Position, 0.0 div'));
+  await entry.press('ArrowUp');
+  const position = page.locator('#soft-keys').getByRole('button', { name: /^Math Position/ });
+  await expect(position).not.toHaveAccessibleName('Math Position, 0.0 div');
+  const moved = (await position.getAttribute('aria-label'))!;
+  await press(key(page, 'Math Function, A + B'));
+  await page.keyboard.press('Escape');
+  await entry.press('ArrowDown');
+  await expect(position).toHaveAccessibleName(moved);
+});
+
 test('a softkey switches the trigger mode', async ({ page }) => {
   await press(key(page, 'Menu'));
   await press(key(page, 'Trigger Mode, Auto'));
